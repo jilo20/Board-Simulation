@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIMBLE CP-SAT: Step Reviewer</title>
+<style>
+  :root {
+    --bg: #fafaf9; --ink: #1c1c1c; --muted: #6b6b6b; --line: #e4e4e1;
+    --accent: #0f766e; --accent-soft: #ccfbf1;
+    --one: #d9f2ec; --half: #eef8f5; --zero: #b4534a;
+    --best: #f59e0b; --bad: #fee2e2; --code: #f4f4f2;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 20px 80px; }
+
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(250,250,249,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  nav .in { max-width: 960px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 6px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  nav a { flex: none; font-size: 12px; color: var(--muted); text-decoration: none; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  nav a:hover { color: var(--ink); border-color: #c9c9c4; }
+  nav a.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  nav .tab { font-weight: 600; font-size: 12.5px; border-radius: 6px; }
+  nav .tab.here { background: var(--accent); color: #fff; border-color: var(--accent); }
+  nav .sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+
+  h1 { font-size: 24px; margin: 8px 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 19px; margin: 48px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-right: 8px; }
+  .file { font: 12.5px ui-monospace, Consolas, monospace; color: var(--muted); }
+  p { margin: 6px 0; }
+  .small { font-size: 13px; color: var(--muted); }
+  .say, .note, .goal { padding: 8px 12px; margin: 10px 0; border-radius: 6px; font-size: 14px; }
+  .goal { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+  .say { background: #fff7e6; border-left: 3px solid var(--best); }
+  .note { background: #f1f5f9; border-left: 3px solid #64748b; }
+  code, .mono { font: 13px ui-monospace, Consolas, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { font: 13px/1.5 ui-monospace, Consolas, monospace; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; margin: 8px 0; }
+  .formula { font-family: "Cambria Math", Georgia, serif; background: #fff; border: 1px solid var(--line); padding: 5px 10px; border-radius: 6px; display: inline-block; margin: 3px 0; }
+
+  table { border-collapse: collapse; margin: 8px 0 14px; font-size: 13.5px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 4px 9px; text-align: center; vertical-align: top; }
+  th { background: #f4f4f2; font-weight: 600; }
+  .l { text-align: left; }
+  .scroll { overflow-x: auto; }
+  td.v1 { background: var(--one); }
+  td.v5 { background: var(--half); }
+  td.v0 { color: var(--zero); }
+  td.blank { color: #b8b8b3; }
+  td.pick { box-shadow: inset 0 0 0 2px var(--best); font-weight: 700; }
+  tr.win td { background: #f0fdfa; }
+
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: 13px; }
+  .flow span { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+  .flow b { color: var(--muted); font-weight: 400; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+
+  details { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 6px 0; font-size: 14px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 4px; }
+  .quiz h3 { margin-top: 16px; }
+  ol li, ul li { margin: 3px 0; }
+  @media print { nav { display: none !important; } body { background: #fff; } details { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<nav><div class="in">
+  <a class="tab" href="index.html">Board simulation</a>
+  <a class="tab here" href="reviewer.html">Step reviewer</a>
+  <span class="sep"></span>
+  <a href="#big">Big picture</a>
+  <a href="#world">Tiny world</a>
+  <a href="#s1">1 Prepare</a><a href="#s2">2 Allowed</a><a href="#s3">3 Scores</a><a href="#s4">4 Segments</a>
+  <a href="#s5">5 Hard rules</a><a href="#s6">6 Soft scores</a><a href="#s7">7 Solve</a><a href="#s8">8 Explain</a><a href="#s9">9 Check</a>
+  <a href="#run">run_cpsat</a><a href="#files">Saved files</a><a href="#quiz">Quiz</a>
+</div></nav>
+
+<main>
+<h1>TIMBLE CP-SAT: Step Reviewer</h1>
+<p class="small">What every step of the CP-SAT engine does, function by function, with a tiny example you can work by hand. Code: <span class="file">backend/timble/scheduling/cpsat/</span>. Real numbers come from run8 (forecast 3, 2026–2027 1st semester).</p>
+
+<!-- ============================================================ -->
+<h2 id="big">The big picture</h2>
+<div class="flow">
+  <span>Database</span><b>→</b><span>1 Prepare</span><b>→</b><span>2 Allowed</span><b>→</b><span>3 Scores</span><b>→</b><span>4 Segments</span><b>→</b>
+  <span>5 Hard rules H1–H5</span><b>→</b><span>6 Soft scores S1–S5</span><b>→</b><span>7 Solve</span><b>→</b><span>8 Explain (if impossible)</span> <b>or</b> <span>9 Check (if solved)</span>
+</div>
+<table>
+<tr><th>Step</th><th class="l">File</th><th class="l">One-line job</th><th class="l">Output</th></tr>
+<tr><td>1</td><td class="l file">step1_prepare.py</td><td class="l">Copy the database, then turn it into clean tables</td><td class="l">classes, faculty, rooms, timeslots, blocks</td></tr>
+<tr><td>2</td><td class="l file">step2_allowed.py</td><td class="l">What is allowed at all (hard, 1 or 0)</td><td class="l">3 allowed matrices + each class's choices (domain)</td></tr>
+<tr><td>3</td><td class="l file">step3_scores.py</td><td class="l">How good each choice is (soft, 1 / 0.5 / 0)</td><td class="l">P, T, Rm, seniority</td></tr>
+<tr><td>4</td><td class="l file">step4_segments.py</td><td class="l">Cut each day into small time pieces to spot overlaps</td><td class="l">segments</td></tr>
+<tr><td>5</td><td class="l file">step5_hard_rules.py</td><td class="l">Make the yes/no variables and add H1–H5</td><td class="l">the CP-SAT model</td></tr>
+<tr><td>6</td><td class="l file">step6_soft_scores.py</td><td class="l">Build S1–S5 and tell the solver what to maximize</td><td class="l">the objective</td></tr>
+<tr><td>7</td><td class="l file">step7_solve.py</td><td class="l">Run CP-SAT and read the answer</td><td class="l">status + chosen timetable</td></tr>
+<tr><td>8</td><td class="l file">step8_explain.py</td><td class="l">If impossible: say which rules conflict</td><td class="l">diagnostic message</td></tr>
+<tr><td>9</td><td class="l file">step9_check.py</td><td class="l">Re-check H1–H5 without the solver, and recompute the score by hand</td><td class="l">checks, score breakdown</td></tr>
+</table>
+<div class="note"><b>settings.py</b> holds every number that is not in the database: weights S1 3, S2 2, S3 1, S4 1, S5 2; scores Must 1 / Can 0.5 / Cannot 0; 1 worker; seed 0; default time limit 60 s; each utopia run gets 10% of the time limit.</div>
+
+<h3>Legend (used on every step)</h3>
+<table>
+<tr><th>Symbol</th><th class="l">Meaning</th></tr>
+<tr><td>H1–H5</td><td class="l">hard rules: must hold, or there is no timetable</td></tr>
+<tr><td>S1–S5</td><td class="l">soft scores: each from 0 to 1, then multiplied by its weight</td></tr>
+<tr><td>P</td><td class="l">subject score, class × teacher: Must Teach 1, Can Teach 0.5, Cannot Teach or no answer 0</td></tr>
+<tr><td>T</td><td class="l">time score, teacher × timeslot: Preferred 1, Neutral 0.5, Unavailable 0</td></tr>
+<tr><td>Rm</td><td class="l">room score, class × room: preferred room 1, other allowed room 0.5, blank = not allowed</td></tr>
+<tr><td>sen</td><td class="l">seniority multiplier of a teacher (blank counts as 1)</td></tr>
+<tr><td>R1, R2, R3</td><td class="l">raw totals for the chosen timetable: Σ P × sen, Σ T × sen, Σ Rm × sen</td></tr>
+<tr><td>U1, U2, U3</td><td class="l">utopia values: the best R1, R2, R3 each can reach alone while obeying H1–H5</td></tr>
+<tr><td>×100</td><td class="l">units are stored × 100 inside the solver (3 units → 300), because CP-SAT only handles whole numbers</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="world">The tiny world (used in every step)</h2>
+<p>Everything below uses this small example, so you can redo every number on a board.</p>
+<div class="two">
+<div>
+<h3>Classes</h3>
+<table>
+<tr><th class="l">Class</th><th>Units</th><th>Contact hours</th><th>Lab units</th></tr>
+<tr><td class="l">CMP-1</td><td>3</td><td>3</td><td>0</td></tr>
+<tr><td class="l">PROG-1</td><td>3</td><td>3</td><td>1</td></tr>
+</table>
+<p class="small">Both are taken by block <b>BSGD Year 1 Section 1</b>.</p>
+<h3>Rooms</h3>
+<table>
+<tr><th class="l">Room</th><th>Type</th></tr>
+<tr><td class="l">IC1009</td><td>LECTURE</td></tr>
+<tr><td class="l">IC1001</td><td>LAB</td></tr>
+</table>
+</div>
+<div>
+<h3>Teachers</h3>
+<table>
+<tr><th class="l">Teacher</th><th>Type</th><th>Max units</th><th>sen</th></tr>
+<tr><td class="l">Ana</td><td>Full-time</td><td>24</td><td>1</td></tr>
+<tr><td class="l">Cy</td><td>Part-time</td><td>12</td><td>1</td></tr>
+</table>
+<h3>Timeslots</h3>
+<table>
+<tr><th>Short</th><th class="l">Timeslot</th><th>Minutes / week</th></tr>
+<tr><td>M1</td><td class="l">MWF 07:30–08:30</td><td>180</td></tr>
+<tr><td>T1</td><td class="l">TTh 07:30–09:00</td><td>180</td></tr>
+<tr><td>M5h</td><td class="l">MWF 07:30–09:30</td><td>300</td></tr>
+</table>
+</div>
+</div>
+<h3>Answers from the questionnaire</h3>
+<table>
+<tr><th class="l">Teacher</th><th class="l">Subject answers</th><th class="l">Time answers</th></tr>
+<tr><td class="l">Ana</td><td class="l">CMP: Must Teach. PROG: no answer.</td><td class="l">Preferred MWF 07:30–12:00</td></tr>
+<tr><td class="l">Cy</td><td class="l">CMP: Can Teach. PROG: Must Teach.</td><td class="l">Unavailable TTh 07:30–09:00</td></tr>
+</table>
+<p class="small">No room preferences and no room blocks are saved (the same as run8).</p>
+
+<!-- ============================================================ -->
+<h2 id="s1"><span class="tag">Step 1</span>Prepare <span class="file">step1_prepare.py</span></h2>
+<div class="goal"><b>Goal:</b> turn database rows into clean tables the solver can use. It works in two phases: <b>capture</b> (copy the database once, saved as <code>inputs.json</code>) and <b>prepare</b> (build tables from that copy, never touching the database again).</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">TABLE_MODELS</td><td class="l">Not a function: the list of 10 database tables to copy (faculty, subjects, offerings, rooms, timeslots, the 4 preference tables, programs).</td></tr>
+<tr><td class="l mono">json_safe(value)</td><td class="l">Turns dates, times and decimals into plain text and numbers so the snapshot can be saved as JSON. <code>time(7,30)</code> → <code>"07:30:00"</code>.</td></tr>
+<tr><td class="l mono">capture_snapshot(...)</td><td class="l">Picks the forecast, copies each table with filters (offerings of this forecast only; preferences and timeslots of this term only), adds the chosen curricula, and saves it all as the <b>snapshot</b>.</td></tr>
+<tr><td class="l mono">readable_labels(labels, ids)</td><td class="l">Adds <code>(#id)</code> to a label only when two rows share it, so matrix row and column names are unique. Two "CMP-1" → "CMP-1 (#26)" and "CMP-1 (#40)".</td></tr>
+<tr><td class="l mono">_tables(snapshot)</td><td class="l">Turns each saved table back into a pandas table. Also reads old runs that used the name <code>notebook_tables</code>.</td></tr>
+<tr><td class="l mono">prepare(snapshot)</td><td class="l">The main function. Builds classes, faculty, rooms, timeslots, meetings and blocks (see the example), and returns them in one box (<code>data</code>).</td></tr>
+<tr><td class="l mono">_records(frame)</td><td class="l">Turns a table into a list of rows for JSON.</td></tr>
+<tr><td class="l mono">published_snapshot(data)</td><td class="l">Writes the prepared tables in the format the Results page and step 9 read. A missing subject answer is written as <b>CANNOT_TEACH</b>.</td></tr>
+</table>
+
+<h3>Tiny example: what prepare() builds</h3>
+<p><b>Classes</b>: contact minutes = contact hours × 60; room type = LAB if lab units &gt; 0, else LECTURE; label = code + "-" + section.</p>
+<table>
+<tr><th class="l">label</th><th>units</th><th>contact_minutes</th><th>room_type</th></tr>
+<tr><td class="l">CMP-1</td><td>3</td><td>3 × 60 = 180</td><td>LECTURE (0 lab units)</td></tr>
+<tr><td class="l">PROG-1</td><td>3</td><td>3 × 60 = 180</td><td>LAB (1 lab unit)</td></tr>
+</table>
+<p><b>Faculty</b>: active only; blank max load → 24 full-time / 12 part-time; blank seniority → 1; seniority below 1 → error.</p>
+<p><b>Meetings</b>: each timeslot is split into one row per day (step 4 needs this).</p>
+<table>
+<tr><th class="l">timeslot</th><th>day</th><th>start</th><th>end</th></tr>
+<tr><td class="l">M1</td><td>MONDAY</td><td>07:30</td><td>08:30</td></tr>
+<tr><td class="l">M1</td><td>WEDNESDAY</td><td>07:30</td><td>08:30</td></tr>
+<tr><td class="l">M1</td><td>FRIDAY</td><td>07:30</td><td>08:30</td></tr>
+<tr><td class="l">T1</td><td>TUESDAY</td><td>07:30</td><td>09:00</td></tr>
+<tr><td class="l">T1</td><td>THURSDAY</td><td>07:30</td><td>09:00</td></tr>
+<tr><td class="l" colspan="4">… and M5h on Monday, Wednesday, Friday 07:30–09:30</td></tr>
+</table>
+<p><b>Block members</b>: which student group takes which class (used by H4). Block name = program + year + section.</p>
+<table>
+<tr><th class="l">Block</th><th>CMP-1</th><th>PROG-1</th></tr>
+<tr><td class="l">BSGD Year 1 Section 1</td><td class="v1">1</td><td class="v1">1</td></tr>
+</table>
+
+<h3>In run8</h3>
+<p>10 classes, 8 active teachers, 12 rooms, 13 timeslots, 1 block (BSGD Year 1 Section 1 takes all 10 classes).</p>
+<div class="say">Say: "capture_snapshot freezes a copy of the database; prepare cleans that copy. Because prepare never reads the database, an old run can be rebuilt exactly, even after someone edits the data."</div>
+
+<!-- ============================================================ -->
+<h2 id="s2"><span class="tag">Step 2</span>Allowed matrices and domains <span class="file">step2_allowed.py</span></h2>
+<div class="goal"><b>Goal:</b> decide which choices exist at all. A 0 here means the solver never even sees that choice. These are <b>hard</b>, not scores.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">build(data)</td><td class="l">Builds the 3 allowed matrices, the domains, and the choice counts.</td></tr>
+<tr><td class="l mono">_locks_by_label(data)</td><td class="l">Turns re-solve locks (database ids) into labels: <code>{class: (timeslot, room, teacher)}</code>.</td></tr>
+<tr><td class="l mono">_domains(...)</td><td class="l">For each class: the timeslots it may use, and at each one the rooms and teachers it may use. A lock keeps only the locked timeslot, room or teacher.</td></tr>
+<tr><td class="l mono">edit_options(data, allowed)</td><td class="l">For the lock editor on the Results page: which timeslots, rooms and teachers each class could be locked to.</td></tr>
+<tr><td class="l mono">lock_errors(data, allowed, locks)</td><td class="l">Readable errors for impossible locks (class locked twice, unknown id, or no allowed timeslot fits).</td></tr>
+</table>
+
+<h3>Tiny example</h3>
+<div class="two">
+<div>
+<p><b>class_time</b> (class × timeslot): 1 if the class's minutes equal the timeslot's.</p>
+<table>
+<tr><th class="l"></th><th>M1</th><th>T1</th><th>M5h</th></tr>
+<tr><th class="l">CMP-1</th><td class="v1">1</td><td class="v1">1</td><td class="v0">0</td></tr>
+<tr><th class="l">PROG-1</th><td class="v1">1</td><td class="v1">1</td><td class="v0">0</td></tr>
+</table>
+<p class="small">M5h has 300 minutes, the classes need 180 → 0.</p>
+</div>
+<div>
+<p><b>class_room</b> (class × room): 1 if the room type matches and the room is not NOT_ALLOWED for the subject.</p>
+<table>
+<tr><th class="l"></th><th>IC1009 (lec)</th><th>IC1001 (lab)</th></tr>
+<tr><th class="l">CMP-1</th><td class="v1">1</td><td class="v0">0</td></tr>
+<tr><th class="l">PROG-1</th><td class="v0">0</td><td class="v1">1</td></tr>
+</table>
+</div>
+</div>
+<p><b>room_time</b> (room × timeslot): 1 unless a saved room block overlaps the timeslot. No blocks here, so every cell is 1.</p>
+<p><b>domains</b>: each class's real choices, combining all three matrices. Every active teacher is a choice.</p>
+<pre>CMP-1  → M1: rooms [IC1009], teachers [Ana, Cy]
+         T1: rooms [IC1009], teachers [Ana, Cy]
+PROG-1 → M1: rooms [IC1001], teachers [Ana, Cy]
+         T1: rooms [IC1001], teachers [Ana, Cy]</pre>
+<p><b>domain_counts</b> = rooms × teachers at each timeslot: CMP-1 at M1 = 1 × 2 = <b>2</b> choices. 0 would mean that timeslot is unusable.</p>
+
+<h3>In run8</h3>
+<p>Every class needs 180 minutes, so the three 5-hour slots get 0 and 10 timeslots remain. A lecture class has 4 lecture rooms × 8 teachers = <b>32</b> choices per timeslot; a lab class has 8 labs × 8 = <b>64</b>.</p>
+<div class="say">Say: "Allowed matrices filter first. The solver only gets variables for choices that survive this step."</div>
+
+<!-- ============================================================ -->
+<h2 id="s3"><span class="tag">Step 3</span>Score matrices and seniority <span class="file">step3_scores.py</span></h2>
+<div class="goal"><b>Goal:</b> say how good each choice is, from 0 to 1. These are <b>soft</b>: a 0 is still allowed, it just earns nothing.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">build(data, allowed)</td><td class="l">Builds P (from subject answers), Rm (from room preferences, blank where step 2 said 0), T (from time answers), the seniority list, and the "best possible" table. Checks every score is between 0 and 1.</td></tr>
+<tr><td class="l mono">best_possible(...)</td><td class="l">Each class's best P, T and Rm × sen over its own choices (the "row best"), ignoring clashes and loads. Added up, they are simple <b>ceilings</b> for U1–U3.</td></tr>
+</table>
+
+<h3>How T is decided for one teacher and one timeslot</h3>
+<ol>
+<li>Any meeting <b>overlaps</b> an Unavailable range → <b>0</b></li>
+<li>Else, every meeting fits <b>inside</b> a Preferred range → <b>1</b></li>
+<li>Else → <b>0.5</b> (Neutral)</li>
+</ol>
+
+<h3>Tiny example</h3>
+<div class="two">
+<div>
+<p><b>P</b> (class × teacher)</p>
+<table>
+<tr><th class="l"></th><th>Ana</th><th>Cy</th></tr>
+<tr><th class="l">CMP-1</th><td class="v1">1 <span class="small">Must</span></td><td class="v5">0.5 <span class="small">Can</span></td></tr>
+<tr><th class="l">PROG-1</th><td class="v0">0 <span class="small">no answer</span></td><td class="v1">1 <span class="small">Must</span></td></tr>
+</table>
+</div>
+<div>
+<p><b>T</b> (teacher × timeslot)</p>
+<table>
+<tr><th class="l"></th><th>M1</th><th>T1</th></tr>
+<tr><th class="l">Ana</th><td class="v1">1 <span class="small">inside Preferred</span></td><td class="v5">0.5 <span class="small">neutral</span></td></tr>
+<tr><th class="l">Cy</th><td class="v5">0.5 <span class="small">neutral</span></td><td class="v0">0 <span class="small">Unavailable</span></td></tr>
+</table>
+</div>
+</div>
+<p><b>Rm</b> (class × room): no room preferences saved, so every allowed room is 0.5; not-allowed rooms are blank.</p>
+<table>
+<tr><th class="l"></th><th>IC1009</th><th>IC1001</th></tr>
+<tr><th class="l">CMP-1</th><td class="v5">0.5</td><td class="blank">blank</td></tr>
+<tr><th class="l">PROG-1</th><td class="blank">blank</td><td class="v5">0.5</td></tr>
+</table>
+<p><b>best_possible</b> (row best × sen):</p>
+<table>
+<tr><th class="l">Class</th><th>best P</th><th>best T</th><th>best Rm</th></tr>
+<tr><td class="l">CMP-1</td><td>1 (Ana)</td><td>1 (Ana at M1)</td><td>0.5</td></tr>
+<tr><td class="l">PROG-1</td><td>1 (Cy)</td><td>1 (Ana at M1)</td><td>0.5</td></tr>
+<tr><th class="l">Ceiling</th><th>2</th><th>2</th><th>1</th></tr>
+</table>
+<p class="small">The ceiling for time (2) can't actually be reached: both classes would need M1, but H4 says one block can't have two classes at once. Step 6 finds the real U2.</p>
+
+<h3>In run8</h3>
+<p>All teachers have sen 1. DRAW and EP 1 rows of P are all 0 (no active teacher answered). Ceilings: P 7, T 10, Rm 5.</p>
+
+<!-- ============================================================ -->
+<h2 id="s4"><span class="tag">Step 4</span>Day-time segments <span class="file">step4_segments.py</span></h2>
+<div class="goal"><b>Goal:</b> cut each day at every class start and end time. Two meetings clash only if they share a segment. This catches partial overlaps (e.g. 07:30–09:30 vs 08:30–09:30), and meetings that only touch (one ends 08:30, the next starts 08:30) don't clash.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th><th class="l">Example</th></tr>
+<tr><td class="l mono">clock_to_minutes(clock)</td><td class="l">Clock time → minutes after midnight</td><td class="l"><code>"07:30"</code> → 450</td></tr>
+<tr><td class="l mono">time_span(item)</td><td class="l">(day, start, end) in minutes, for a class meeting or a saved block</td><td class="l">(MONDAY, 450, 510)</td></tr>
+<tr><td class="l mono">overlaps(a, b)</td><td class="l">Same day and sharing time. Used for Unavailable times and room blocks</td><td class="l">07:30–09:00 vs 08:30–10:00 → yes; 07:30–08:30 vs 08:30–09:30 → no</td></tr>
+<tr><td class="l mono">inside(meeting, block)</td><td class="l">The whole meeting fits inside the block. Used for Preferred times</td><td class="l">07:30–08:30 inside 07:30–12:00 → yes</td></tr>
+<tr><td class="l mono">segment_label(segment)</td><td class="l">Readable name</td><td class="l">MONDAY 07:30-08:30</td></tr>
+<tr><td class="l mono">build(data)</td><td class="l">Makes the segments per day, and lists the segments each timeslot covers</td><td class="l">see below</td></tr>
+</table>
+
+<h3>Tiny example (Monday)</h3>
+<p>Monday meetings: M1 07:30–08:30 and M5h 07:30–09:30. Boundaries = every start and end = <b>07:30, 08:30, 09:30</b>. Segments are the gaps between them:</p>
+<table>
+<tr><th class="l">Timeslot</th><th>MON 07:30–08:30</th><th>MON 08:30–09:30</th></tr>
+<tr><th class="l">M1</th><td class="v1">covers</td><td></td></tr>
+<tr><th class="l">M5h</th><td class="v1">covers</td><td class="v1">covers</td></tr>
+</table>
+<p>M1 and M5h share "MON 07:30–08:30", so a room, teacher or block can't use both. Tuesday has one segment: 07:30–09:00 (T1).</p>
+
+<h3>In run8</h3>
+<p><b>26 segments</b>: 6 each on Monday, Wednesday, Friday (07:30 to 13:30 in 1-hour pieces) and 4 each on Tuesday, Thursday (90-minute pieces).</p>
+
+<!-- ============================================================ -->
+<h2 id="s5"><span class="tag">Step 5</span>Variables and hard rules H1–H5 <span class="file">step5_hard_rules.py</span></h2>
+<div class="goal"><b>Goal:</b> create the solver's yes/no boxes (variables) for every allowed choice, then add the 5 rules every timetable must obey.</div>
+
+<h3>The variables (empty yes/no boxes the solver fills)</h3>
+<table>
+<tr><th class="l">Variable</th><th class="l">Means "1 if …"</th><th class="l">Tiny example</th></tr>
+<tr><td class="l mono">x_time[c][t]</td><td class="l">class c meets at timeslot t</td><td class="l">CMP-1|M1, CMP-1|T1, PROG-1|M1, PROG-1|T1 (4 boxes; no M5h, step 2 removed it)</td></tr>
+<tr><td class="l mono">x_room[c][t][r]</td><td class="l">class c meets at t in room r</td><td class="l">CMP-1|M1|IC1009, … (4 boxes)</td></tr>
+<tr><td class="l mono">x_fac[c][t][f]</td><td class="l">class c meets at t with teacher f</td><td class="l">CMP-1|M1|Ana, CMP-1|M1|Cy, … (8 boxes)</td></tr>
+<tr><td class="l mono">load[f]</td><td class="l">teacher f's total units × 100 (a number box, not yes/no)</td><td class="l">load[Ana] = 300 × (Ana teaches CMP-1) + 300 × (Ana teaches PROG-1)</td></tr>
+</table>
+<div class="note">The matrices from steps 2–3 already have values. The variables start <b>empty</b>; the solver decides which boxes become 1. Step 2's 0s simply mean "no box was made".</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">new_model(data, allowed)</td><td class="l">Creates the empty CP-SAT model and the x_time, x_room, x_fac boxes from the domains.</td></tr>
+<tr><td class="l mono">_assume(m, code, label, source)</td><td class="l">Makes an on/off switch for one rule on one class or resource, and remembers what it is. If the model is impossible, step 8 asks the solver which switches clash.</td></tr>
+<tr><td class="l mono">_counted(m, code, add)</td><td class="l">Adds a rule and counts how many constraints it created (for the Model Size sheet).</td></tr>
+<tr><td class="l mono">H1_every_class_scheduled</td><td class="l">Each class: exactly one timeslot; at that timeslot exactly one room and one teacher.</td></tr>
+<tr><td class="l mono">H2_no_room_overlap</td><td class="l">Each room, each segment: at most one class.</td></tr>
+<tr><td class="l mono">H3_no_faculty_overlap</td><td class="l">Each teacher, each segment: at most one class.</td></tr>
+<tr><td class="l mono">H4_no_section_overlap</td><td class="l">Each block, each segment: at most one of its classes.</td></tr>
+<tr><td class="l mono">add_loads(m)</td><td class="l">Makes load[f] = Σ units × 100 of the classes f teaches (used by H5, S4, S5).</td></tr>
+<tr><td class="l mono">H5_max_load</td><td class="l">Each teacher: load ≤ max load × 100.</td></tr>
+<tr><td class="l mono">add_all(m, segments)</td><td class="l">Adds H1, H2, H3, H4, the loads, then H5, counting each.</td></tr>
+</table>
+
+<h3>Tiny example: the rules written out</h3>
+<pre>H1  CMP-1|M1 + CMP-1|T1 = 1                          (exactly one timeslot)
+    CMP-1|M1|IC1009 = CMP-1|M1                        (room chosen only if that time is chosen)
+    CMP-1|M1|Ana + CMP-1|M1|Cy = CMP-1|M1             (one teacher at the chosen time)
+
+H2  IC1009 at MON 07:30-08:30: only CMP-1|M1|IC1009 uses it → nothing to add
+    (a rule is only added when 2 or more boxes share a segment)
+
+H3  Ana at MON 07:30-08:30:  CMP-1|M1|Ana + PROG-1|M1|Ana ≤ 1
+
+H4  BSGD 1-1 at MON 07:30-08:30:  CMP-1|M1 + PROG-1|M1 ≤ 1
+
+H5  load[Ana] ≤ 2400     load[Cy] ≤ 1200            (24 and 12 units × 100)</pre>
+
+<h3>In run8</h3>
+<table>
+<tr><th class="l">Rule</th><th>Constraints</th><th class="l">Why that many</th></tr>
+<tr><td class="l">H1</td><td>210</td><td class="l">10 classes × (1 "one timeslot" + 10 timeslots × 2 "room and teacher") = 10 × 21</td></tr>
+<tr><td class="l">H2</td><td>312</td><td class="l">12 rooms × 26 segments</td></tr>
+<tr><td class="l">H3</td><td>208</td><td class="l">8 teachers × 26 segments</td></tr>
+<tr><td class="l">H4</td><td>26</td><td class="l">1 block × 26 segments</td></tr>
+<tr><td class="l">H5</td><td>8</td><td class="l">1 per teacher</td></tr>
+</table>
+<p>1,380 assignment boxes; 1,823 variables in all (with helper variables from step 6); 1,936 constraints.</p>
+
+<!-- ============================================================ -->
+<h2 id="s6"><span class="tag">Step 6</span>Soft scores S1–S5 and the objective <span class="file">step6_soft_scores.py</span></h2>
+<div class="goal"><b>Goal:</b> turn the timetable into one number to maximize: <span class="formula">Total = 3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5</span> (0 to 9).</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">add_scores(m, scores)</td><td class="l">Builds the room × teacher link boxes, the target / distance / missing helpers for S4 and S5, and the totals R1, R2, R3.</td></tr>
+<tr><td class="l mono">categories(m, utopia)</td><td class="l">S1 = R1 ÷ U1, S2 = R2 ÷ U2, S3 = R3 ÷ U3 (0 if U is 0), plus S4 and S5.</td></tr>
+<tr><td class="l mono">maximize(m, weights, utopia)</td><td class="l">The real goal: maximize the weighted total.</td></tr>
+<tr><td class="l mono">maximize_one(m, "R1")</td><td class="l">Utopia run: maximize only R1 (or R2, R3), same H1–H5.</td></tr>
+</table>
+
+<h3>The parts</h3>
+<table>
+<tr><th>Part</th><th class="l">Formula</th><th class="l">Meaning</th></tr>
+<tr><td>R1</td><td class="l">Σ P[class, teacher] × sen</td><td class="l">subject points of the chosen teachers</td></tr>
+<tr><td>R2</td><td class="l">Σ T[teacher, timeslot] × sen</td><td class="l">time points of the chosen teacher at the chosen time</td></tr>
+<tr><td>R3</td><td class="l">Σ Rm[class, room] × sen</td><td class="l">room points; the "link box" (room AND teacher both chosen) lets R3 use the teacher's seniority</td></tr>
+<tr><td>target</td><td class="l">total units × (max ÷ total max)</td><td class="l">each teacher's fair share</td></tr>
+<tr><td>S4</td><td class="l">1 − average of |load − target| ÷ max</td><td class="l">balanced loads (all teachers)</td></tr>
+<tr><td>S5</td><td class="l">1 − average of (max − load, at least 0) ÷ max</td><td class="l">full-time teachers loaded (full-time only)</td></tr>
+</table>
+
+<h3>Tiny example, part 1: the utopia runs</h3>
+<p>Before the real solve, the solver is asked three questions, each alone, still obeying H1–H5. H4 forces the two classes into different timeslots (one M1, one T1).</p>
+<table>
+<tr><th>Run</th><th class="l">Question</th><th class="l">Best timetable for that question</th><th>Answer</th></tr>
+<tr><td>1</td><td class="l">Highest R1?</td><td class="l">CMP-1 Ana (1) + PROG-1 Cy (1)</td><td><b>U1 = 2</b></td></tr>
+<tr><td>2</td><td class="l">Highest R2?</td><td class="l">Ana at M1 (1) + Ana at T1 (0.5)</td><td><b>U2 = 1.5</b></td></tr>
+<tr><td>3</td><td class="l">Highest R3?</td><td class="l">every allowed room is 0.5</td><td><b>U3 = 1</b></td></tr>
+</table>
+<p class="small">U2 = 1.5, not the ceiling 2 from step 3: the best time for both classes is M1 with Ana, but H4 allows only one class at M1.</p>
+
+<h3>Tiny example, part 2: the targets</h3>
+<p>Total units = 3 + 3 = 6. Total max = 24 + 12 = 36. Ana's target = 6 × (24 ÷ 36) = <b>4</b>. Cy's target = 6 × (12 ÷ 36) = <b>2</b>.</p>
+
+<h3>Tiny example, part 3: score three timetables</h3>
+<div class="scroll"><table>
+<tr><th>Option</th><th class="l">Timetable</th><th>R1</th><th>R2</th><th>R3</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th><th>S5</th><th>Total</th></tr>
+<tr class="win"><td>A</td><td class="l">CMP-1 M1 Ana · PROG-1 T1 Cy</td><td>2</td><td>1 + 0 = 1</td><td>1</td><td>1</td><td>0.667</td><td>1</td><td>0.938</td><td>0.125</td><td><b>6.521</b></td></tr>
+<tr class="win"><td>B</td><td class="l">CMP-1 T1 Ana · PROG-1 M1 Cy</td><td>2</td><td>0.5 + 0.5 = 1</td><td>1</td><td>1</td><td>0.667</td><td>1</td><td>0.938</td><td>0.125</td><td><b>6.521</b></td></tr>
+<tr><td>C</td><td class="l">CMP-1 M1 Ana · PROG-1 T1 Ana</td><td>1</td><td>1 + 0.5 = 1.5</td><td>1</td><td>0.5</td><td>1</td><td>1</td><td>0.875</td><td>0.250</td><td>5.875</td></tr>
+</table></div>
+<details><summary>Show the working for option A</summary>
+<pre>S1 = R1 ÷ U1 = 2 ÷ 2 = 1
+S2 = R2 ÷ U2 = 1 ÷ 1.5 = 0.667
+S3 = R3 ÷ U3 = 1 ÷ 1 = 1
+Loads: Ana 3, Cy 3
+S4: Ana |3 − 4| ÷ 24 = 0.042, Cy |3 − 2| ÷ 12 = 0.083 → average 0.0625 → S4 = 1 − 0.0625 = 0.938
+S5: full-time Ana only: (24 − 3) ÷ 24 = 0.875 → S5 = 1 − 0.875 = 0.125
+Total = 3 × 1 + 2 × 0.667 + 1 × 1 + 1 × 0.938 + 2 × 0.125 = 3 + 1.333 + 1 + 0.938 + 0.25 = 6.521</pre>
+</details>
+<p>Option C has perfect time (S2 = 1) and a fuller Ana (better S5), but loses half of the subject score, and subject has the biggest weight (3). A and B tie; the solver returns one of them.</p>
+
+<h3>In run8</h3>
+<p>U1 = 7, U2 = 9, U3 = 5. Targets: part-time 2.25, full-time 4.5 (27 units, 144 total max).</p>
+
+<!-- ============================================================ -->
+<h2 id="s7"><span class="tag">Step 7</span>Solve <span class="file">step7_solve.py</span></h2>
+<div class="goal"><b>Goal:</b> run CP-SAT on the model, let the Stop button interrupt it, and read back which boxes became 1.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">_Progress</td><td class="l">Called each time the solver finds a better timetable; records time, objective, best bound and count (the progress chart).</td></tr>
+<tr><td class="l mono">solve(m, time_limit, ...)</td><td class="l">Sets 1 worker, seed 0 (the same input always gives the same search) and the time limit; runs in a background thread; checks the Stop button twice a second; returns status, objective, bound and choices.</td></tr>
+<tr><td class="l mono">decode(m, solver)</td><td class="l">For each class, finds the timeslot, room and teacher whose box is 1.</td></tr>
+</table>
+
+<h3>Status words</h3>
+<table>
+<tr><th>Status</th><th class="l">Meaning</th></tr>
+<tr><td>OPTIMAL</td><td class="l">best timetable found and proven best</td></tr>
+<tr><td>FEASIBLE</td><td class="l">a valid timetable, but time ran out before proving it's the best</td></tr>
+<tr><td>INFEASIBLE</td><td class="l">proof that H1–H5 can't all hold → step 8</td></tr>
+<tr><td>UNKNOWN</td><td class="l">time ran out before either</td></tr>
+<tr><td>CANCELLED</td><td class="l">the Stop button was pressed</td></tr>
+</table>
+
+<h3>Tiny example: decode() output for option A</h3>
+<table>
+<tr><th class="l">class</th><th>timeslot</th><th>room</th><th>faculty</th></tr>
+<tr><td class="l">CMP-1</td><td>M1</td><td>IC1009</td><td>Ana</td></tr>
+<tr><td class="l">PROG-1</td><td>T1</td><td>IC1001</td><td>Cy</td></tr>
+</table>
+
+<h3>In run8</h3>
+<p>Time limit 300 s: each utopia run got 10% (30 s), the main solve got the remaining 70% (<b>210 s</b>). The main solve found 11 better timetables and stopped at 210 s: <b>FEASIBLE</b>, total 6.711.</p>
+
+<!-- ============================================================ -->
+<h2 id="s8"><span class="tag">Step 8</span>Explain an impossible timetable <span class="file">step8_explain.py</span></h2>
+<div class="goal"><b>Goal:</b> when there's no timetable, say why, using the rule names.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">empty_domains(data, allowed)</td><td class="l">Finds classes with no choice at all (empty domain) and reports H1 for them, with counts of matching timeslots, allowed rooms and teachers.</td></tr>
+<tr><td class="l mono">explain(m, solved)</td><td class="l">If INFEASIBLE: asks CP-SAT which rule switches (from step 5's <code>_assume</code>) together make it impossible, and writes the message. Also writes messages for CANCELLED and UNKNOWN.</td></tr>
+</table>
+
+<h3>Tiny examples</h3>
+<p><b>Empty domain:</b> add a class needing 120 minutes. No timeslot has 120 minutes, so its domain is empty:</p>
+<pre>H1_EVERY_CLASS_SCHEDULED: NEW-1 has no usable choice (0 timeslots with matching minutes, 1 allowed rooms, 2 faculty; …)</pre>
+<p><b>Conflict:</b> add a third 180-minute class for BSGD 1-1. There are only 2 usable timeslots (M1, T1), and H4 says the block can't have two classes at once. The message could read like:</p>
+<pre>Every class is mandatory. These hard rules conflict: H1_EVERY_CLASS_SCHEDULED (CMP-1), H1_EVERY_CLASS_SCHEDULED (PROG-1),
+H1_EVERY_CLASS_SCHEDULED (NEW-1), H4_NO_SECTION_OVERLAP (BSGD Year 1 Section 1)</pre>
+<div class="note">The list is a <b>sufficient</b> set, not always the smallest. That's why an earlier run (run 4) listed almost every rule, even though the real cause was simply 10 classes for 8 usable timeslots.</div>
+
+<!-- ============================================================ -->
+<h2 id="s9"><span class="tag">Step 9</span>Independent check and score <span class="file">step9_check.py</span></h2>
+<div class="goal"><b>Goal:</b> don't trust the solver blindly. Re-check H1–H5 using only the snapshot, and recompute the score by hand. The recomputed total must equal the solver's.</div>
+
+<h3>Functions</h3>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">_shared_time(a, b)</td><td class="l">If two classes' meetings overlap, returns when (e.g. "MONDAY 07:30-08:30"), for the error message.</td></tr>
+<tr><td class="l mono">check_placements(snapshot, placements)</td><td class="l">Re-checks every placement: right minutes, right room type, room not blocked (H1); then compares every pair of classes for room (H2), teacher (H3) and block (H4) clashes; finally adds up loads (H5). Doesn't use steps 2–6, so a bug there can't hide.</td></tr>
+<tr><td class="l mono">score(m, scores, weights, utopia, choices)</td><td class="l">Recomputes per class P, T, Rm and points; per teacher assigned, target, distance, missing; per category R, S, weight × S; and the total. Also the old-bound score for comparison.</td></tr>
+<tr><td class="l mono">finish(outcome, snapshot)</td><td class="l">Turns choices into database ids (placements), runs score and check_placements, and builds the Checks rows.</td></tr>
+<tr><td class="l mono">checks(violations, worked, objective)</td><td class="l">One pass/fail row per rule, plus OBJECTIVE_ADDS_UP: |hand total − solver total| &lt; 0.00001.</td></tr>
+</table>
+
+<h3>Tiny example: option A</h3>
+<table>
+<tr><th class="l">Check</th><th class="l">Result</th></tr>
+<tr><td class="l">H1</td><td class="l">2 classes placed, 180 = 180 minutes, room types match → pass</td></tr>
+<tr><td class="l">H2, H3, H4</td><td class="l">M1 (Mon/Wed/Fri) and T1 (Tue/Thu) never share a day → no clash → pass</td></tr>
+<tr><td class="l">H5</td><td class="l">Ana 3 ≤ 24, Cy 3 ≤ 12 → pass</td></tr>
+<tr><td class="l">OBJECTIVE_ADDS_UP</td><td class="l">hand total 6.521 = solver total 6.521 → pass</td></tr>
+</table>
+<p class="small">A failure would read like: <code>H3_NO_FACULTY_OVERLAP: Ana has CMP-1 and PROG-1 at MONDAY 07:30-08:30</code>.</p>
+
+<h3>In run8</h3>
+<p>All 5 rules pass. OBJECTIVE_ADDS_UP: recomputed 6.711310 = solver 6.71130952 → pass.</p>
+
+<!-- ============================================================ -->
+<h2 id="run">How the steps are joined: <span class="mono">run_cpsat</span> <span class="file">__init__.py</span></h2>
+<pre>data     = step1 prepare(snapshot)
+allowed  = step2 build(data)
+scores   = step3 build(data, allowed)
+segments = step4 build(data)
+U1, U2, U3 = find_utopia(...)                       solver runs 1–3
+model    = build_model(...)                          step 5 (H1–H5) + step 6 (S parts)
+maximize 3·S1 + 2·S2 + 1·S3 + 1·S4 + 2·S5            step 6
+solved   = step7 solve(model, 70% of the time)        solver run 4
+not solved → step8 explain      solved → step9 finish</pre>
+<table>
+<tr><th class="l">Function</th><th class="l">What it does</th></tr>
+<tr><td class="l mono">run_cpsat(snapshot, ...)</td><td class="l">The whole process above, in order.</td></tr>
+<tr><td class="l mono">build_model(...)</td><td class="l">The same model every time: variables, H1–H5, and the S1–S5 parts (no goal yet). Built 4 times: once per utopia run and once for the main solve.</td></tr>
+<tr><td class="l mono">find_utopia(...)</td><td class="l">Runs 1–3. If a run proves its best (OPTIMAL), U = that value. If it runs out of time, U = the solver's proven upper bound (never above the row-best ceiling). If it's stopped or impossible, U = the ceiling, and the search ends early.</td></tr>
+<tr><td class="l mono">execute_run(run)</td><td class="l">What the app calls: save the input version, run run_cpsat, save the run folder and database rows. Updates a heartbeat and checks the Stop button.</td></tr>
+<tr><td class="l mono">edit_options / lock_errors</td><td class="l">For the Results page lock editor (see step 2).</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="files">Saved files</h2>
+<table>
+<tr><th class="l">File</th><th class="l">Folder</th><th class="l">What's inside</th></tr>
+<tr><td class="l mono">save_inputs.py</td><td class="l">exports/inputs/forecast3_v2_12-15-26/</td><td class="l">inputs.json, matrices.json, input_matrices.xlsx, a view-only notebook. A new version is saved only when the inputs changed (compared by one fingerprint of inputs.json).</td></tr>
+<tr><td class="l mono">save_outputs.py</td><td class="l">exports/runs/run8_forecast3_12-15-26/</td><td class="l">inputs.json (copy), model.json, result.json, solver_log.txt, output_matrices.xlsx, notebook.ipynb; plus a line in runs/index.json.</td></tr>
+<tr><td class="l mono">notebook_template.py</td><td class="l">both</td><td class="l">Builds the view-only notebook from the JSON files. It never runs the solver.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="quiz" class="quiz">Self-quiz</h2>
+<p class="small">Try to answer, then click to check.</p>
+<details><summary>1. What's the difference between capture_snapshot and prepare?</summary>capture_snapshot reads the database and saves a frozen copy (inputs.json). prepare builds the solver's tables from that copy and never touches the database, so old runs can be rebuilt exactly.</details>
+<details><summary>2. Why does a 5-hour timeslot get 0 in class_time for CMP-1?</summary>CMP-1 needs 180 minutes a week; the slot has 300. The minutes must match exactly.</details>
+<details><summary>3. Is a 0 in P the same as a 0 in class_room?</summary>No. A 0 in P is a soft score: the solver may still pick it, it just earns no points. A 0 in class_room is hard: no variable is even made for that choice.</details>
+<details><summary>4. A teacher prefers 07:30–09:00 on Tuesdays. What T do they get for TTh 07:30–09:00? For TTh 09:00–10:30?</summary>07:30–09:00 fits inside the Preferred range → 1. 09:00–10:30 is outside it and touches no Unavailable range → 0.5.</details>
+<details><summary>5. Why are segments needed? Why not just compare timeslot names?</summary>Different timeslots can partly overlap (MWF 07:30–08:30 and MWF 07:30–09:30). Cutting days into segments catches every partial overlap with simple "at most one per segment" rules.</details>
+<details><summary>6. Why are units × 100 in the solver?</summary>CP-SAT only works with whole numbers. 1.5 units becomes 150, so hundredths stay exact.</details>
+<details><summary>7. In the tiny world, why is U2 = 1.5 and not 2?</summary>The best time for both classes is Ana at M1, but H4 only lets one BSGD 1-1 class use M1. The other gets Ana at T1 (0.5): 1 + 0.5 = 1.5.</details>
+<details><summary>8. What does S = R ÷ U mean in words?</summary>The share of the best reachable score the timetable got. S1 = 0.786 in run8 means it got 78.6% of the best subject score possible.</details>
+<details><summary>9. Why don't S4 and S5 need a U?</summary>They are already 0–1: each teacher's gap is divided by their own max, averaged, then subtracted from 1.</details>
+<details><summary>10. Run8 says FEASIBLE, not OPTIMAL. What does that mean?</summary>The timetable obeys H1–H5, but the 210 s ran out before the solver proved nothing better exists. (On the Board page, giving I-COMP to Bayocot shows a better one: 6.926.)</details>
+<details><summary>11. Why does step 9 re-check rules the solver already enforced?</summary>It checks from the snapshot alone, without steps 2–6, so a bug in building the model would show up as a failed check instead of a silently wrong timetable.</details>
+<details><summary>12. The infeasible message lists almost every rule. Does that mean they're all broken?</summary>No. It's a sufficient set of rules that together can't hold, not necessarily the smallest. Look for the simple cause (e.g. more classes in one block than usable timeslots).</details>
+
+<p class="small" style="margin-top:28px">← Back to the <a href="index.html">Board simulation</a>.</p>
+</main>
+
+<script>
+/* mark the section in view */
+const links = [...document.querySelectorAll('nav a[href^="#"]')];
+const io = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+}), { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('h2[id]').forEach(h => io.observe(h));
+</script>
+</body>
+</html>
