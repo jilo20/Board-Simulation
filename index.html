@@ -2,33 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TIMBLE CP-SAT: Board Simulation Roadmap</title>
 <style>
-  body { font-family: "Times New Roman", serif; font-size: 12pt; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #111; line-height: 1.45; }
-  h1 { font-size: 18pt; margin-bottom: 4px; }
-  h2 { font-size: 14pt; margin-top: 30px; border-bottom: 2px solid #333; padding-bottom: 3px; }
-  h3 { font-size: 12pt; margin: 16px 0 6px; }
-  .board { display: inline-block; background: #1f3b2c; color: #f4f1e8; padding: 2px 8px; border-radius: 4px; font-size: 10.5pt; margin-right: 6px; }
-  .say { background: #fff8dc; border-left: 4px solid #d4a017; padding: 6px 10px; margin: 8px 0; }
-  .note { background: #eef4fb; border-left: 4px solid #3a6ea5; padding: 6px 10px; margin: 8px 0; }
-  table { border-collapse: collapse; margin: 8px 0 12px; font-size: 11pt; }
-  th, td { border: 1px solid #888; padding: 3px 7px; text-align: center; }
-  th { background: #eee; }
-  td.l, th.l { text-align: left; }
-  .best { background: #ffe08a; font-weight: bold; }
-  .pick { background: #b9e4c3; font-weight: bold; }
-  .zero { color: #b00; }
-  .formula { font-family: "Cambria Math", "Times New Roman", serif; background: #f6f6f6; padding: 6px 10px; display: inline-block; margin: 4px 0; }
+  :root {
+    --bg: #fafaf9; --ink: #1c1c1c; --muted: #6b6b6b; --line: #e4e4e1;
+    --accent: #0f766e; --accent-soft: #ccfbf1;
+    --one: #d9f2ec; --half: #eef8f5; --zero: #b4534a;
+    --best: #f59e0b; --pick: #d1fae5; --bad: #fee2e2;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 20px 80px; }
+
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(250,250,249,.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  nav .in { max-width: 960px; margin: 0 auto; padding: 8px 20px; display: flex; gap: 6px; align-items: center; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  nav a, nav .t { flex: none; }
+  nav .t { font-weight: 600; margin-right: 8px; font-size: 13px; }
+  nav a { font-size: 12px; color: var(--muted); text-decoration: none; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  nav a:hover { color: var(--ink); border-color: #c9c9c4; }
+  nav a.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  h1 { font-size: 24px; margin: 8px 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 18px; margin: 44px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 15px; margin: 22px 0 6px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-right: 8px; }
+  p { margin: 6px 0; }
+  .small { font-size: 13px; color: var(--muted); }
+  .say, .note { padding: 8px 12px; margin: 10px 0; border-radius: 6px; font-size: 14px; }
+  .say { background: #fff7e6; border-left: 3px solid var(--best); }
+  .note { background: #f1f5f9; border-left: 3px solid #64748b; }
+  .formula { font-family: "Cambria Math", Georgia, serif; background: #fff; border: 1px solid var(--line); padding: 5px 10px; border-radius: 6px; display: inline-block; margin: 3px 0; }
+
+  table { border-collapse: collapse; margin: 8px 0 14px; font-size: 13.5px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 4px 9px; text-align: center; }
+  th { background: #f4f4f2; font-weight: 600; }
+  .l { text-align: left; }
+  .scroll { overflow-x: auto; }
+
+  td.v1 { background: var(--one); }
+  td.v5 { background: var(--half); }
+  td.v0 { color: var(--zero); }
+  td.best, th.best { box-shadow: inset 0 0 0 2px var(--best); font-weight: 700; }
+  [data-tip] { cursor: help; }
+  .hl { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft) !important; }
+  .hlrow > * { background: #f0fdfa !important; }
+  tr.bad td { background: var(--bad) !important; }
+  .ok { color: var(--accent); font-weight: 600; }
+  .no { color: var(--zero); font-weight: 600; }
+
+  select { font: inherit; font-size: 13px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  select.changed { border-color: var(--accent); background: var(--accent-soft); }
+  button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .flag { font-size: 13px; color: var(--accent); }
+
+  #tip { position: fixed; z-index: 50; pointer-events: none; max-width: 340px; background: #1c1c1c; color: #fff; font-size: 12.5px; line-height: 1.45; padding: 7px 10px; border-radius: 6px; opacity: 0; transition: opacity .08s; }
+  #tip.show { opacity: 1; }
+  #tip b { color: #99f6e4; font-weight: 600; }
+
+  .keys { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin: 6px 0 10px; }
+  .keys span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; border: 1px solid var(--line); }
+  .k1::before { background: var(--one) !important; }
+  .k5::before { background: var(--half) !important; }
+  .kb::before { box-shadow: inset 0 0 0 2px var(--best); background: #fff !important; }
+  .kh::before { background: var(--accent-soft) !important; border-color: var(--accent) !important; }
+
   ol li, ul li { margin: 3px 0; }
-  .small { font-size: 10.5pt; color: #444; }
+  @media print { nav, .bar, #tip { display: none !important; } body { background: #fff; } }
 </style>
 </head>
 <body>
 
-<h1>TIMBLE CP-SAT: Board Simulation Roadmap</h1>
-<p class="small">Data: the latest notebook run (run5, forecast 2, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number below comes from that run's snapshot, rebuilt with the notebook's rules. The utopia values U1, U2, U3 were computed with CP-SAT (1 worker, seed 0) and proved optimal.</p>
+<nav><div class="in">
+  <span class="t">TIMBLE board</span>
+  <a href="#legend">Legend</a>
+  <a href="#b1">1 Inputs</a><a href="#b2">2 Allowed</a><a href="#b3">3 Scores</a><a href="#b4">4 Seniority</a><a href="#b5">5 Rules</a>
+  <a href="#b6">6 Utopia</a><a href="#b7">7 Timetable</a><a href="#b8">8 Score</a><a href="#b9">9 Old vs utopia</a><a href="#b10">10 Check</a>
+</div></nav>
 
-<h2>Legend (write this in the corner of the board first)</h2>
+<main>
+<h1>TIMBLE CP-SAT: Board Simulation Roadmap</h1>
+<p class="small">Data: the latest notebook run (run5, forecast 2, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number comes from that run's snapshot, rebuilt with the notebook's rules. U1, U2, U3 were computed with CP-SAT (1 worker, seed 0) and proved optimal.</p>
+<p class="small"><b>Hover</b> any number to see where it comes from. Hovering a timetable row lights up the cells it uses in the other boards. On Board 7 you can <b>change a teacher</b> and every score updates.</p>
+
+<h2 id="legend">Legend <span class="small">(write this in the corner of the board first)</span></h2>
 <table>
 <tr><th class="l">Symbol</th><th class="l">Meaning</th></tr>
 <tr><td>P</td><td class="l">subject score of a teacher for a class: Must Teach 1, Can Teach 0.5, Cannot Teach or no answer 0</td></tr>
@@ -44,66 +105,36 @@
 <tr><td>Total</td><td class="l">3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5 (the solver makes this as big as possible)</td></tr>
 </table>
 
-<h2>The roadmap at a glance</h2>
+<h3>The roadmap at a glance</h3>
 <ol>
-  <li><span class="board">Board 1</span> Inputs: the lists (classes, teachers, timeslots, rooms)</li>
-  <li><span class="board">Board 2</span> Permission matrices: what is allowed at all (hard)</li>
-  <li><span class="board">Board 3</span> Score matrices: P, T, Rm (soft, 0–1)</li>
-  <li><span class="board">Board 4</span> Seniority: multiply the scores</li>
-  <li><span class="board">Board 5</span> The hard rules H1–H5</li>
-  <li><span class="board">Board 6</span> <b>Solver runs 1–3:</b> utopia values U1, U2, U3</li>
-  <li><span class="board">Board 7</span> <b>Solver run 4:</b> the real timetable X</li>
-  <li><span class="board">Board 8</span> Score the timetable: R, S, Total</li>
-  <li><span class="board">Board 9</span> Old bound vs utopia (why we changed it)</li>
-  <li><span class="board">Board 10</span> Check: H1–H5 all hold</li>
+  <li><a href="#b1">Inputs</a>: the lists (classes, teachers, timeslots, rooms)</li>
+  <li><a href="#b2">Permission matrices</a>: what is allowed at all (hard)</li>
+  <li><a href="#b3">Score matrices</a>: P, T, Rm (soft, 0–1)</li>
+  <li><a href="#b4">Seniority</a>: multiply the scores</li>
+  <li><a href="#b5">Hard rules</a> H1–H5</li>
+  <li><a href="#b6"><b>Solver runs 1–3</b></a>: utopia values U1, U2, U3</li>
+  <li><a href="#b7"><b>Solver run 4</b></a>: the real timetable X</li>
+  <li><a href="#b8">Score the timetable</a>: R, S, Total</li>
+  <li><a href="#b9">Old bound vs utopia</a> (why we changed it)</li>
+  <li><a href="#b10">Check</a>: H1–H5 all hold</li>
 </ol>
-<div class="say">Order to remember: <b>inputs → allowed → scores → seniority → rules → utopia (solver ×3) → timetable (solver ×1) → score → check.</b></div>
+<div class="say">Order to remember: <b>inputs → allowed → scores → seniority → rules → utopia (solver × 3) → timetable (solver × 1) → score → check.</b></div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 1</span> Inputs (the snapshot)</h2>
-
+<h2 id="b1"><span class="tag">Board 1</span>Inputs (the snapshot)</h2>
 <h3>Classes (offerings): 10, all for block BSGD 1-1</h3>
-<table>
-<tr><th class="l">Class</th><th>Units</th><th>Room type</th><th>Minutes / week</th></tr>
-<tr><td class="l">CMP</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">DRAW</td><td>3</td><td>Lab</td><td>180</td></tr>
-<tr><td class="l">EP 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">GE MMW</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">GUIDANCE 1</td><td>0</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">I-COMP</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">NSTP 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">PATHFIT 1</td><td>2</td><td>Lecture</td><td>180</td></tr>
-<tr><td class="l">PROG 1</td><td>3</td><td>Lab</td><td>180</td></tr>
-<tr><td class="l">REED 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
-<tr><th class="l">Total</th><th>26</th><th></th><th></th></tr>
-</table>
-
+<div id="tbl-classes"></div>
 <h3>Teachers (active faculty): 8</h3>
-<table>
-<tr><th class="l">Teacher</th><th>Type</th><th>Max units</th><th>sen</th></tr>
-<tr><td class="l">Alolor</td><td>Part-time</td><td>12</td><td>1</td></tr>
-<tr><td class="l">Abello</td><td>Part-time</td><td>12</td><td>1</td></tr>
-<tr><td class="l">Aliazon</td><td>Part-time</td><td>12</td><td>1</td></tr>
-<tr><td class="l">Bandalan</td><td>Full-time</td><td>24</td><td>1</td></tr>
-<tr><td class="l">Bayocot</td><td>Full-time</td><td>24</td><td>1</td></tr>
-<tr><td class="l">Cuizon</td><td>Full-time</td><td>24</td><td>1</td></tr>
-<tr><td class="l">Formentera</td><td>Part-time</td><td>12</td><td>1</td></tr>
-<tr><td class="l">Gadiane</td><td>Full-time</td><td>24</td><td>1</td></tr>
-</table>
+<div id="tbl-teachers"></div>
 <div class="note">In the current database every active teacher has seniority 1. The two teachers with seniority 2 (Homecillo, Tan) are inactive, so they are not in this run.</div>
-
 <h3>Timeslots: short names for the board</h3>
-<table>
-<tr><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th></tr>
-<tr><td>MWF 7:30–8:30</td><td>MWF 8:30–9:30</td><td>MWF 9:30–10:30</td><td>MWF 10:30–11:30</td><td>MWF 11:30–12:30</td><td>MWF 12:30–1:30</td><td>TTh 7:30–9:00</td><td>TTh 9:00–10:30</td><td>TTh 10:30–12:00</td><td>TTh 12:00–1:30</td></tr>
-</table>
+<div class="scroll" id="tbl-slots"></div>
 <p class="small">The snapshot also has three 5-hour MWF slots (300 minutes). No class needs 300 minutes, so they drop out on Board 2.</p>
-
 <h3>Rooms: 12</h3>
 <p>Lecture: IC1009, IC1601, IC1602, IC1603. Lab: IC1001 to IC1008.</p>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 2</span> Permission matrices (hard: 1 = allowed, 0 = not)</h2>
+<h2 id="b2"><span class="tag">Board 2</span>Permission matrices (hard: 1 = allowed, 0 = not)</h2>
 <ul>
   <li><b>Class × Timeslot:</b> 1 if the class's minutes per week equal the slot's. All 10 classes need 180, so every class may use M1–M6 and T1–T4. The 5-hour slots get 0.</li>
   <li><b>Class × Room:</b> 1 if the room type matches. Lecture classes may use the 4 lecture rooms; DRAW and PROG 1 may use the 8 labs.</li>
@@ -112,51 +143,28 @@
 <div class="say">Say: "These are not scores. A 0 here means the choice does not exist for the solver."</div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 3</span> Score matrices (soft, 0 to 1)</h2>
-
+<h2 id="b3"><span class="tag">Board 3</span>Score matrices (soft, 0 to 1)</h2>
+<div class="keys"><span class="k1">1</span><span class="k5">0.5</span><span class="kb">best in its row / column</span><span class="kh">used by the hovered timetable row</span></div>
 <h3>P: Class × Teacher (subject score)</h3>
-<table>
-<tr><th class="l">Class</th><th>Alolor</th><th>Abello</th><th>Aliazon</th><th>Bandalan</th><th>Bayocot</th><th>Cuizon</th><th>Formentera</th><th>Gadiane</th><th>Row best</th></tr>
-<tr><td class="l">CMP</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td class="best">1</td><td><b>1</b></td></tr>
-<tr><td class="l">DRAW</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0</b></td></tr>
-<tr><td class="l">EP 1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0</b></td></tr>
-<tr><td class="l">GE MMW</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="best">0.5</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0.5</b></td></tr>
-<tr><td class="l">GUIDANCE 1</td><td class="best">0.5</td><td class="zero">0</td><td class="best">0.5</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0.5</b></td></tr>
-<tr><td class="l">I-COMP</td><td class="zero">0</td><td class="best">1</td><td class="zero">0</td><td>0.5</td><td class="best">1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td><b>1</b></td></tr>
-<tr><td class="l">NSTP 1</td><td class="best">1</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="zero">0</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td><b>1</b></td></tr>
-<tr><td class="l">PATHFIT 1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="best">1</td><td><b>1</b></td></tr>
-<tr><td class="l">PROG 1</td><td class="best">1</td><td class="best">1</td><td class="best">1</td><td>0.5</td><td class="best">1</td><td class="zero">0</td><td class="best">1</td><td class="zero">0</td><td><b>1</b></td></tr>
-<tr><td class="l">REED 1</td><td class="zero">0</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td>0.5</td><td><b>1</b></td></tr>
-</table>
+<div class="scroll" id="tbl-P"></div>
 <div class="note">DRAW and EP 1 are all zeros: no active teacher answered for them (EP 1's only answer is from Homecillo, who is inactive). No answer counts as Cannot Teach = 0, but the class can still be assigned. Zero satisfaction is allowed.</div>
 
 <h3>T: Teacher × Timeslot (time score)</h3>
 <p class="small">Rule: if any meeting touches an Unavailable range → 0. Else if every meeting fits inside a Preferred range → 1. Else → 0.5.</p>
-<table>
-<tr><th class="l">Teacher</th><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th></tr>
-<tr><td class="l">Alolor</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td></tr>
-<tr><td class="l">Abello</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>0.5</td><td>0.5</td><td>0.5</td></tr>
-<tr><td class="l">Aliazon</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>0.5</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>0.5</td></tr>
-<tr><td class="l">Bandalan</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td class="zero">0</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">Bayocot</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">Cuizon</td><td class="zero">0</td><td class="zero">0</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td class="zero">0</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">Formentera</td><td>1</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td></tr>
-<tr><td class="l">Gadiane</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><th class="l">Column best</th><th>1</th><th>1</th><th>1</th><th>1</th><th>1</th><th class="best">0.5</th><th>1</th><th>1</th><th>1</th><th class="best">0.5</th></tr>
-</table>
+<div class="scroll" id="tbl-T"></div>
 <div class="note">M6 and T4 end at 1:30 PM. Nobody's Preferred range reaches 1:30, so the best anyone can score there is 0.5.</div>
 
 <h3>Rm: Class × Room (room score)</h3>
 <p>No room preferences are saved in this run, so <b>every allowed room scores 0.5</b>. One line on the board is enough.</p>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 4</span> Seniority</h2>
+<h2 id="b4"><span class="tag">Board 4</span>Seniority</h2>
 <p>Each score is multiplied by the teacher's seniority: P × sen, T × sen, Rm × sen.</p>
 <p>Worked example: if Gadiane had sen 2, his "Must Teach CMP" would count 1 × 2 = 2 instead of 1. That is how a senior teacher wins when two teachers want the same class.</p>
 <div class="say">Say: "In this run every active teacher has sen = 1, so the multiplied matrices are the same as Board 3. The rule is still there and kicks in once a senior teacher is active."</div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 5</span> Hard rules (must all hold)</h2>
+<h2 id="b5"><span class="tag">Board 5</span>Hard rules (must all hold)</h2>
 <table>
 <tr><th>Code</th><th class="l">Rule</th><th class="l">What it means in this run</th></tr>
 <tr><td>H1</td><td class="l">Every class gets exactly one timeslot, one room and one teacher</td><td class="l">All 10 classes are placed</td></tr>
@@ -168,7 +176,7 @@
 <p class="small">"Same time" is checked on day-time segments: each day is cut at every start and end time, and two classes clash if they share a segment.</p>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 6</span> Solver runs 1–3: the utopia values</h2>
+<h2 id="b6"><span class="tag">Board 6</span>Solver runs 1–3: the utopia values</h2>
 <div class="say">Say: "Before the real solve, we ask the solver three questions, each one alone, still obeying H1–H5."</div>
 <table>
 <tr><th>Run</th><th class="l">Question to the solver</th><th>Answer</th><th class="l">How to see it on the board</th></tr>
@@ -187,30 +195,13 @@
 
 <h3>Why the row best? (Run 1)</h3>
 <p>H1 says each class gets exactly one teacher, so each class row of P gives exactly <b>one</b> number to R1: the cell of the teacher it gets.</p>
-<table>
-<tr><th class="l">CMP row</th><th>Alolor</th><th>Abello</th><th>Aliazon</th><th>Bandalan</th><th>Bayocot</th><th>Cuizon</th><th>Formentera</th><th>Gadiane</th></tr>
-<tr><td class="l">P</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td class="best">1</td></tr>
-</table>
+<div class="scroll" id="tbl-cmp"></div>
 <p>Give CMP to Alolor → CMP adds 0.5. To Abello → 0. To Bayocot or Gadiane → <b>1</b>. Whatever you pick, CMP adds <b>at most 1</b>, its row best. The same holds for every class, so:</p>
 <p class="formula">R1 ≤ 1 + 0 + 0 + 0.5 + 0.5 + 1 + 1 + 1 + 1 + 1 = 7</p>
 
 <h3>Run 1 trace: U1 (subject)</h3>
-<p><b>Ceiling:</b> sum of the "Row best" column of P = <b>7</b>.</p>
-<p><b>Build:</b> give each class a teacher from its highlighted cell.</p>
-<table>
-<tr><th class="l">Class</th><th>Teacher</th><th>P</th><th>Units</th></tr>
-<tr><td class="l">CMP</td><td>Bayocot</td><td>1</td><td>3</td></tr>
-<tr><td class="l">DRAW</td><td>Bandalan</td><td class="zero">0 (row all 0, anyone)</td><td>3</td></tr>
-<tr><td class="l">EP 1</td><td>Bandalan</td><td class="zero">0 (row all 0, anyone)</td><td>3</td></tr>
-<tr><td class="l">GE MMW</td><td>Bandalan</td><td>0.5</td><td>3</td></tr>
-<tr><td class="l">GUIDANCE 1</td><td>Alolor</td><td>0.5</td><td>0</td></tr>
-<tr><td class="l">I-COMP</td><td>Abello</td><td>1</td><td>3</td></tr>
-<tr><td class="l">NSTP 1</td><td>Alolor</td><td>1</td><td>3</td></tr>
-<tr><td class="l">PATHFIT 1</td><td>Gadiane</td><td>1</td><td>2</td></tr>
-<tr><td class="l">PROG 1</td><td>Aliazon</td><td>1</td><td>3</td></tr>
-<tr><td class="l">REED 1</td><td>Cuizon</td><td>1</td><td>3</td></tr>
-<tr><th class="l" colspan="2">R1</th><th>7</th><th></th></tr>
-</table>
+<p><b>Ceiling:</b> sum of the "Row best" column of P = <b>7</b>. <b>Build:</b> give each class a teacher from its best cell.</p>
+<div id="tbl-run1"></div>
 <p><b>Check:</b></p>
 <ul>
   <li><b>H5:</b> Bandalan 3 + 3 + 3 = 9 ≤ 24; Alolor 3 + 0 = 3 ≤ 12; everyone else ≤ 3 ✓</li>
@@ -222,20 +213,7 @@
 <h3>Run 2 trace: U2 (time)</h3>
 <p><b>Ceiling:</b> by H4, each of the 10 slots holds exactly one class, so time points come one per slot. Each slot column of T gives at most its best. Sum of the "Column best" row = 1 + 1 + 1 + 1 + 1 + 0.5 + 1 + 1 + 1 + 0.5 = <b>9</b>.</p>
 <p><b>Build:</b> for each slot, take a teacher from its best cell. Any class can go in any slot (all are 180 minutes).</p>
-<table>
-<tr><th>Slot</th><th>Teacher</th><th>T</th></tr>
-<tr><td>M1</td><td>Alolor</td><td>1</td></tr>
-<tr><td>M2</td><td>Abello</td><td>1</td></tr>
-<tr><td>M3</td><td>Bayocot</td><td>1</td></tr>
-<tr><td>M4</td><td>Cuizon</td><td>1</td></tr>
-<tr><td>M5</td><td>Gadiane</td><td>1</td></tr>
-<tr><td>M6</td><td>Bandalan</td><td>0.5 (nobody does better)</td></tr>
-<tr><td>T1</td><td>Formentera</td><td>1</td></tr>
-<tr><td>T2</td><td>Bandalan</td><td>1</td></tr>
-<tr><td>T3</td><td>Bayocot</td><td>1</td></tr>
-<tr><td>T4</td><td>Gadiane</td><td>0.5 (nobody does better)</td></tr>
-<tr><th colspan="2">R2</th><th>9</th></tr>
-</table>
+<div id="tbl-run2"></div>
 <p><b>Check:</b> nobody has more than 2 classes (at most 6 units) → H5 ✓; every slot is a different time → H3 ✓.</p>
 <p>Ceiling 9, reached → <b>U2 = 9</b>.</p>
 
@@ -245,94 +223,371 @@
 <div class="say">Say: "On the board we prove it with ceiling, build, check. The solver does the same job automatically: it searches for the best timetable and proves nothing beats it. That is why it printed OPTIMAL with 7, 9 and 5. In bigger data the check can fail (two classes at the same time both want the same teacher, or a teacher runs out of units). Then the ceiling cannot be reached, the real U is lower, and only the solver can find it."</div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 7</span> Solver run 4: the real timetable X</h2>
+<h2 id="b7"><span class="tag">Board 7</span>Solver run 4: the real timetable X</h2>
 <p>The solver now maximizes Total = 3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5, with U1, U2, U3 fixed.</p>
-<p class="small">For the board we use the timetable run5 actually produced. (Run5 used the old bound, so the utopia version may pick a slightly different timetable; the steps are the same.)</p>
-<table>
-<tr><th class="l">Class</th><th>Timeslot</th><th>Room</th><th>Teacher</th><th>P</th><th>T</th><th>Rm</th></tr>
-<tr><td class="l">GUIDANCE 1</td><td>M1</td><td>IC1009</td><td>Alolor</td><td>0.5</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">PROG 1</td><td>M2</td><td>IC1002</td><td>Aliazon</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">I-COMP</td><td>M3</td><td>IC1601</td><td>Bayocot</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">DRAW</td><td>M4</td><td>IC1005</td><td>Bandalan</td><td class="zero">0</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">PATHFIT 1</td><td>M5</td><td>IC1009</td><td>Gadiane</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">REED 1</td><td>M6</td><td>IC1603</td><td>Bandalan</td><td>0.5</td><td>0.5</td><td>0.5</td></tr>
-<tr><td class="l">EP 1</td><td>T1</td><td>IC1009</td><td>Abello</td><td class="zero">0</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">CMP</td><td>T2</td><td>IC1009</td><td>Gadiane</td><td>1</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">GE MMW</td><td>T3</td><td>IC1009</td><td>Bandalan</td><td>0.5</td><td>1</td><td>0.5</td></tr>
-<tr><td class="l">NSTP 1</td><td>T4</td><td>IC1601</td><td>Alolor</td><td>1</td><td>0.5</td><td>0.5</td></tr>
-<tr><th class="l" colspan="4">Raw totals (all sen = 1)</th><th>R1 = 6.5</th><th>R2 = 9</th><th>R3 = 5</th></tr>
-</table>
-<p class="small">Read P from Board 3 (row = class, column = teacher), T from Board 3 (row = teacher, column = timeslot), Rm = 0.5.</p>
+<p class="small">This is the timetable run5 actually produced. Run5 used the old bound, so the utopia version may pick a slightly different timetable; the steps are the same.</p>
+<div class="bar">
+  <button class="primary" id="btn-swap">Try: give REED 1 to Cuizon</button>
+  <button id="btn-reset">Reset to run5</button>
+  <span class="flag" id="flag"></span>
+</div>
+<div class="scroll" id="tbl-X"></div>
+<div class="note" id="feasible-note">Run5's status was <b>FEASIBLE</b>, not OPTIMAL: the time limit ended before the solver proved this was the best. REED 1 got Bandalan (Can Teach, 0.5) although Cuizon (Must Teach, 1) was free. Press the button above to see that swap raise R1 to 7 and S4 too, with nothing getting worse.</div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 8</span> Score the timetable</h2>
+<h2 id="b8"><span class="tag">Board 8</span>Score the timetable</h2>
 
 <h3>S1, S2, S3: grade each raw total out of its utopia value</h3>
-<p class="formula">S1 = R1 ÷ U1 = 6.5 ÷ 7 = 0.929</p><br>
-<p class="formula">S2 = R2 ÷ U2 = 9 ÷ 9 = 1</p><br>
-<p class="formula">S3 = R3 ÷ U3 = 5 ÷ 5 = 1</p>
+<div id="s123"></div>
+
+<h3>Why S4 and S5 are not part of R1, R2, R3</h3>
+<ul>
+  <li><b>R1, R2, R3 are preference totals.</b> Each class adds one cell from a matrix (P, T or Rm) × the teacher's seniority. The totals can go above 1, so they need U to be graded 0–1.</li>
+  <li><b>S4 and S5 are about workload, not preferences.</b> There is no matrix cell to add per class. You first add up each teacher's units from the whole timetable, then compare that load to the teacher's maximum.</li>
+  <li><b>They are already 0–1 by design:</b> each teacher's gap is divided by their own max, averaged, then subtracted from 1. So they need no U.</li>
+  <li><b>No seniority:</b> a fair workload matters equally for every teacher, so S4 and S5 are not multiplied by sen.</li>
+</ul>
+
+<h3>Legend for S4 and S5</h3>
+<table>
+<tr><th class="l">Symbol</th><th class="l">Meaning</th><th class="l">Where it comes from</th></tr>
+<tr><td>max</td><td class="l">the most units a teacher may carry</td><td class="l">Faculty table, "max load units": part-time 12, full-time 24 (the same number H5 uses)</td></tr>
+<tr><td>everyone's max</td><td class="l">all teachers' max added up</td><td class="l">4 part-time × 12 + 4 full-time × 24 = 48 + 96 = 144</td></tr>
+<tr><td>total units</td><td class="l">units of all classes to be taught</td><td class="l">Board 1: 3 + 3 + 3 + 3 + 0 + 3 + 3 + 2 + 3 + 3 = 26</td></tr>
+<tr><td>assigned</td><td class="l">units a teacher got in the timetable</td><td class="l">add the units of that teacher's classes in X (Board 7)</td></tr>
+<tr><td>target</td><td class="l">the teacher's fair share of the 26 units</td><td class="l">total units × (max ÷ everyone's max)</td></tr>
+<tr><td>distance</td><td class="l">how far the teacher is from their fair share</td><td class="l">|assigned − target| (always positive)</td></tr>
+<tr><td>missing</td><td class="l">units a full-time teacher is short of a full load</td><td class="l">max − assigned (0 if already full)</td></tr>
+</table>
 
 <h3>S4: balanced loads</h3>
-<p>Target units = total units × (teacher's max ÷ everyone's max) = 26 × (max ÷ 144). Part-time target = 26 × 12 ÷ 144 = 2.17; full-time target = 26 × 24 ÷ 144 = 4.33.</p>
-<table>
-<tr><th class="l">Teacher</th><th>Assigned</th><th>Target</th><th>Distance</th><th>Distance ÷ max</th></tr>
-<tr><td class="l">Alolor</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
-<tr><td class="l">Abello</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
-<tr><td class="l">Aliazon</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
-<tr><td class="l">Bandalan</td><td>9</td><td>4.33</td><td>4.67</td><td>0.194</td></tr>
-<tr><td class="l">Bayocot</td><td>3</td><td>4.33</td><td>1.33</td><td>0.056</td></tr>
-<tr><td class="l">Cuizon</td><td>0</td><td>4.33</td><td>4.33</td><td>0.181</td></tr>
-<tr><td class="l">Formentera</td><td>0</td><td>2.17</td><td>2.17</td><td>0.181</td></tr>
-<tr><td class="l">Gadiane</td><td>5</td><td>4.33</td><td>0.67</td><td>0.028</td></tr>
-<tr><th class="l" colspan="4">Average of the last column</th><th>0.106</th></tr>
-</table>
-<p class="formula">S4 = 1 − 0.106 = 0.894</p>
+<p><b>What it means:</b> share the classes fairly, so no teacher is overloaded while another gets nothing. S4 = 1 means everyone has exactly their fair share.</p>
+<p><b>Why a target?</b> Fair does not mean equal. A full-time teacher (max 24) should carry twice what a part-time teacher (max 12) carries, so each share is in proportion to the teacher's max.</p>
+<p class="formula">target = total units × (max ÷ everyone's max)</p>
+<p>Part-time: 26 × (12 ÷ 144) = <b>2.17</b>. Full-time: 26 × (24 ÷ 144) = <b>4.33</b>. Check: 4 × 2.17 + 4 × 4.33 = 26 ✓ (all units shared out).</p>
+<p><b>Why distance?</b> It measures unfairness. Too much (Bandalan, 9 vs 4.33) and too little (Cuizon, 0 vs 4.33) both count as off.</p>
+<p><b>Why ÷ max?</b> Being 2 units off matters more to a part-timer (out of 12) than to a full-timer (out of 24). Dividing by max puts every teacher on the same 0–1 scale.</p>
+<p class="formula">S4 = 1 − average of (distance ÷ max)</p>
+<div id="tbl-S4"></div>
 
 <h3>S5: full-time teachers loaded</h3>
-<table>
-<tr><th class="l">Full-time teacher</th><th>Missing units (24 − assigned)</th><th>Missing ÷ 24</th></tr>
-<tr><td class="l">Bandalan</td><td>15</td><td>0.625</td></tr>
-<tr><td class="l">Bayocot</td><td>21</td><td>0.875</td></tr>
-<tr><td class="l">Cuizon</td><td>24</td><td>1</td></tr>
-<tr><td class="l">Gadiane</td><td>19</td><td>0.792</td></tr>
-<tr><th class="l" colspan="2">Average</th><th>0.823</th></tr>
-</table>
-<p class="formula">S5 = 1 − 0.823 = 0.177</p>
+<p><b>What it means:</b> full-time teachers should get as close to a full load as possible. S5 = 1 means every full-time teacher is at their max. Part-timers are not counted.</p>
+<p><b>Why missing ÷ max?</b> Same reason as S4: it turns each teacher's shortfall into a 0–1 fraction (0 = full, 1 = nothing assigned).</p>
+<p class="formula">S5 = 1 − average over full-time teachers of (missing ÷ max)</p>
+<div id="tbl-S5"></div>
 <p class="small">S5 is low because there are only 26 units of classes for 96 full-time units of capacity. No timetable can fill everyone.</p>
 
 <h3>Total</h3>
-<table>
-<tr><th class="l">Category</th><th>Weight</th><th>Score</th><th>Weight × Score</th></tr>
-<tr><td class="l">S1 Subject preference</td><td>3</td><td>0.929</td><td>2.786</td></tr>
-<tr><td class="l">S2 Time preference</td><td>2</td><td>1</td><td>2</td></tr>
-<tr><td class="l">S3 Room preference</td><td>1</td><td>1</td><td>1</td></tr>
-<tr><td class="l">S4 Balanced loads</td><td>1</td><td>0.894</td><td>0.894</td></tr>
-<tr><td class="l">S5 Full-time loaded</td><td>2</td><td>0.177</td><td>0.354</td></tr>
-<tr><th class="l" colspan="3">Total (max possible 9)</th><th>7.034</th></tr>
-</table>
+<div id="tbl-total"></div>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 9</span> Old bound vs utopia (same timetable)</h2>
+<h2 id="b9"><span class="tag">Board 9</span>Old bound vs utopia (same timetable)</h2>
 <p>Old bound = number of classes × highest seniority = 10 × 1 = <b>10</b>, used for all three categories.</p>
-<table>
-<tr><th class="l">Category</th><th>Raw</th><th>Old: ÷ 10</th><th>Utopia: ÷ U</th><th>Best possible, old</th><th>Best possible, utopia</th></tr>
-<tr><td class="l">S1 Subject</td><td>6.5</td><td>0.65</td><td>6.5 ÷ 7 = 0.929</td><td class="zero">7 ÷ 10 = 0.7</td><td>1</td></tr>
-<tr><td class="l">S2 Time</td><td>9</td><td>0.9</td><td>9 ÷ 9 = 1</td><td class="zero">9 ÷ 10 = 0.9</td><td>1</td></tr>
-<tr><td class="l">S3 Room</td><td>5</td><td>0.5</td><td>5 ÷ 5 = 1</td><td class="zero">5 ÷ 10 = 0.5</td><td>1</td></tr>
-<tr><th class="l">Total</th><th></th><th>5.498</th><th>7.034</th><th></th><th></th></tr>
-</table>
+<div class="scroll" id="tbl-compare"></div>
 <div class="say">Say: "With the old bound, subject can never pass 0.7 and room can never pass 0.5, even with the best timetable possible, because two classes have no willing teacher and no room preferences exist. So the weight 3 on subject really acted like 2.1, and room's weight 1 acted like 0.5. Utopia divides by what is actually reachable, so every category can reach 1 and every weight means what it says."</div>
-<p class="small">The old run used 0.65 for subject. That is not because the solver did badly: 6.5 out of a reachable 7 is 0.929.</p>
 
 <!-- ============================================================ -->
-<h2><span class="board">Board 10</span> Check</h2>
-<ul>
-  <li><b>H1:</b> 10 classes, 10 rows in X, each with one slot, room and teacher ✓</li>
-  <li><b>H2:</b> no room appears twice in the same slot (every slot is used once) ✓</li>
-  <li><b>H3:</b> Bandalan has M4, M6, T3; Gadiane has M5, T2; Alolor has M1, T4: no repeats ✓</li>
-  <li><b>H4:</b> M1–M6 and T1–T4 each used exactly once by BSGD 1-1 ✓</li>
-  <li><b>H5:</b> Bandalan 9 ≤ 24, Gadiane 5 ≤ 24, everyone else ≤ 3 ✓</li>
-</ul>
+<h2 id="b10"><span class="tag">Board 10</span>Check</h2>
+<ul id="checks"></ul>
+</main>
 
+<div id="tip"></div>
+
+<script>
+/* ---------- data: run5 snapshot, rebuilt with the notebook's rules ---------- */
+const TEACHERS = [
+  { n: 'Alolor',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF & TTh 7:30–9:00. Unavailable MWF 9:00–12:30, TTh 9:00–12:00.' },
+  { n: 'Abello',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF 7:30–12:00, TTh 7:30–9:30.' },
+  { n: 'Aliazon',    type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF 7:30–11:00. Unavailable TTh 7:30–9:30.' },
+  { n: 'Bandalan',   type: 'Full-time', max: 24, sen: 1, prefs: 'Preferred MWF 8:30–12:30, TTh 9:00–12:00. Unavailable TTh 7:30–9:00.' },
+  { n: 'Bayocot',    type: 'Full-time', max: 24, sen: 1, prefs: 'Preferred MWF 9:00–12:30, TTh 9:00–12:00.' },
+  { n: 'Cuizon',     type: 'Full-time', max: 24, sen: 1, prefs: 'Preferred MWF 9:00–12:30, TTh 9:00–12:00. Unavailable MWF & TTh 7:30–9:00.' },
+  { n: 'Formentera', type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF 7:30–9:30, TTh 7:30–9:00. Unavailable MWF 9:30–12:30, TTh 9:00–12:00.' },
+  { n: 'Gadiane',    type: 'Full-time', max: 24, sen: 1, prefs: 'Preferred MWF 9:30–12:30, TTh 9:00–12:00.' },
+];
+const CLASSES = [
+  { n: 'CMP',        units: 3, room: 'Lecture', name: 'Computing Math Prep' },
+  { n: 'DRAW',       units: 3, room: 'Lab',     name: 'Free Hand and Digital Drawing' },
+  { n: 'EP 1',       units: 3, room: 'Lecture', name: 'EP 1' },
+  { n: 'GE MMW',     units: 3, room: 'Lecture', name: 'Mathematics in the Modern World' },
+  { n: 'GUIDANCE 1', units: 0, room: 'Lecture', name: 'Guidance 1' },
+  { n: 'I-COMP',     units: 3, room: 'Lecture', name: 'Introduction to Computing' },
+  { n: 'NSTP 1',     units: 3, room: 'Lecture', name: 'NSTP 1' },
+  { n: 'PATHFIT 1',  units: 2, room: 'Lecture', name: 'PATHFIT 1' },
+  { n: 'PROG 1',     units: 3, room: 'Lab',     name: 'Programming 1' },
+  { n: 'REED 1',     units: 3, room: 'Lecture', name: 'REED 1' },
+];
+const SLOTS = [
+  ['M1', 'MWF 7:30–8:30'], ['M2', 'MWF 8:30–9:30'], ['M3', 'MWF 9:30–10:30'], ['M4', 'MWF 10:30–11:30'],
+  ['M5', 'MWF 11:30–12:30'], ['M6', 'MWF 12:30–1:30'], ['T1', 'TTh 7:30–9:00'], ['T2', 'TTh 9:00–10:30'],
+  ['T3', 'TTh 10:30–12:00'], ['T4', 'TTh 12:00–1:30'],
+];
+// P[class][teacher] in TEACHERS order
+const P = {
+  'CMP':        [.5, 0, .5, .5, 1, .5, 0, 1],
+  'DRAW':       [0, 0, 0, 0, 0, 0, 0, 0],
+  'EP 1':       [0, 0, 0, 0, 0, 0, 0, 0],
+  'GE MMW':     [0, 0, 0, .5, 0, 0, 0, 0],
+  'GUIDANCE 1': [.5, 0, .5, 0, 0, 0, 0, 0],
+  'I-COMP':     [0, 1, 0, .5, 1, 0, 0, .5],
+  'NSTP 1':     [1, 0, .5, .5, 0, 1, .5, 0],
+  'PATHFIT 1':  [0, 0, 0, 0, 0, 0, 0, 1],
+  'PROG 1':     [1, 1, 1, .5, 1, 0, 1, 0],
+  'REED 1':     [0, .5, 0, .5, .5, 1, .5, .5],
+};
+// T[teacher][slot] in SLOTS order
+const T = {
+  'Alolor':     [1, 0, 0, 0, 0, .5, 1, 0, 0, .5],
+  'Abello':     [1, 1, 1, 1, .5, .5, 1, .5, .5, .5],
+  'Aliazon':    [1, 1, 1, .5, .5, .5, 0, 0, .5, .5],
+  'Bandalan':   [.5, 1, 1, 1, 1, .5, 0, 1, 1, .5],
+  'Bayocot':    [.5, .5, 1, 1, 1, .5, .5, 1, 1, .5],
+  'Cuizon':     [0, 0, 1, 1, 1, .5, 0, 1, 1, .5],
+  'Formentera': [1, 1, 0, 0, 0, .5, 1, 0, 0, .5],
+  'Gadiane':    [.5, .5, 1, 1, 1, .5, .5, 1, 1, .5],
+};
+// run5's timetable, in slot order
+const RUN5 = [
+  { c: 'GUIDANCE 1', s: 'M1', room: 'IC1009', t: 'Alolor' },
+  { c: 'PROG 1',     s: 'M2', room: 'IC1002', t: 'Aliazon' },
+  { c: 'I-COMP',     s: 'M3', room: 'IC1601', t: 'Bayocot' },
+  { c: 'DRAW',       s: 'M4', room: 'IC1005', t: 'Bandalan' },
+  { c: 'PATHFIT 1',  s: 'M5', room: 'IC1009', t: 'Gadiane' },
+  { c: 'REED 1',     s: 'M6', room: 'IC1603', t: 'Bandalan' },
+  { c: 'EP 1',       s: 'T1', room: 'IC1009', t: 'Abello' },
+  { c: 'CMP',        s: 'T2', room: 'IC1009', t: 'Gadiane' },
+  { c: 'GE MMW',     s: 'T3', room: 'IC1009', t: 'Bandalan' },
+  { c: 'NSTP 1',     s: 'T4', room: 'IC1601', t: 'Alolor' },
+];
+const U = { 1: 7, 2: 9, 3: 5 }, OLD_BOUND = 10, RM = .5;
+const W = { 1: 3, 2: 2, 3: 1, 4: 1, 5: 2 };
+const TOTAL_UNITS = 26, ALL_MAX = 144;
+const RUN1 = [['CMP', 'Bayocot'], ['DRAW', 'Bandalan'], ['EP 1', 'Bandalan'], ['GE MMW', 'Bandalan'], ['GUIDANCE 1', 'Alolor'],
+  ['I-COMP', 'Abello'], ['NSTP 1', 'Alolor'], ['PATHFIT 1', 'Gadiane'], ['PROG 1', 'Aliazon'], ['REED 1', 'Cuizon']];
+const RUN2 = [['M1', 'Alolor'], ['M2', 'Abello'], ['M3', 'Bayocot'], ['M4', 'Cuizon'], ['M5', 'Gadiane'], ['M6', 'Bandalan'],
+  ['T1', 'Formentera'], ['T2', 'Bandalan'], ['T3', 'Bayocot'], ['T4', 'Gadiane']];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const ti = n => TEACHERS.findIndex(t => t.n === n);
+const si = s => SLOTS.findIndex(x => x[0] === s);
+const cls = n => CLASSES.find(c => c.n === n);
+const fmt = (x, d = 3) => { const r = Math.round(x * 10 ** d) / 10 ** d; return String(r); };
+const vclass = v => v === 1 ? 'v1' : v === .5 ? 'v5' : 'v0';
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const td = (html, o = {}) => `<td${o.c ? ` class="${o.c}"` : ''}${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}${o.k ? ` data-k="${o.k}"` : ''}${o.link ? ` data-link="${o.link}"` : ''}>${html}</td>`;
+const answer = v => v === 1 ? 'Must Teach' : v === .5 ? 'Can Teach' : 'no answer (counts as Cannot Teach)';
+const timeWhy = v => v === 1 ? 'every meeting fits inside a <b>Preferred</b> range → 1'
+  : v === 0 ? 'a meeting touches an <b>Unavailable</b> range → 0'
+  : 'not inside a Preferred range, no Unavailable overlap → <b>Neutral</b> 0.5';
+
+/* ---------- static boards ---------- */
+function renderInputs() {
+  let h = '<table><tr><th class="l">Class</th><th>Units</th><th>Room type</th><th>Minutes / week</th></tr>';
+  CLASSES.forEach(c => h += `<tr data-k="C|${c.n}">${td(c.n, { c: 'l', tip: `<b>${c.name}</b>. Source: Course offerings for 2026–2027 1st sem (from the forecast), BSGD Year 1 Section 1.` })}${td(c.units, { tip: 'Subject units from the curriculum. Used by H5 and the load scores.' })}${td(c.room, { tip: 'Room type the subject needs. Board 2 only allows rooms of this type.' })}${td(180, { tip: 'Contact minutes per week. Must equal the timeslot\'s minutes (Board 2).' })}</tr>`);
+  h += `<tr><th class="l">Total</th><th>${TOTAL_UNITS}</th><th></th><th></th></tr></table>`;
+  $('#tbl-classes').innerHTML = h;
+
+  h = '<table><tr><th class="l">Teacher</th><th>Type</th><th>Max units</th><th>sen</th></tr>';
+  TEACHERS.forEach(t => h += `<tr data-k="F|${t.n}">${td(t.n, { c: 'l', tip: `Time answers: ${t.prefs}` })}${td(t.type, { tip: 'Faculty table → faculty type. Only full-time teachers count in S5.' })}${td(t.max, { tip: 'Faculty table → max load units. H5 limit, and the "max" in S4 and S5.' })}${td(t.sen, { tip: 'Faculty table → seniority score (blank counts as 1). Multiplies P, T and Rm.' })}</tr>`);
+  $('#tbl-teachers').innerHTML = h + '</table>';
+
+  h = '<table><tr>' + SLOTS.map(s => `<th>${s[0]}</th>`).join('') + '</tr><tr>' +
+    SLOTS.map(s => td(s[1], { tip: 'Timeslot from the term\'s timeslot rules: 3 hours a week, MWF (3 × 60 min) or TTh (2 × 90 min).' })).join('') + '</tr></table>';
+  $('#tbl-slots').innerHTML = h;
+}
+
+function renderP() {
+  let h = '<table><tr><th class="l">Class</th>' + TEACHERS.map(t => `<th data-k="PH|${t.n}">${t.n}</th>`).join('') + '<th>Row best</th></tr>';
+  CLASSES.forEach(c => {
+    const row = P[c.n], best = Math.max(...row);
+    h += `<tr><th class="l" data-k="PR|${c.n}">${c.n}</th>`;
+    row.forEach((v, i) => {
+      const t = TEACHERS[i].n;
+      h += td(v, { c: `${vclass(v)}${v === best && best > 0 ? ' best' : ''}`, k: `P|${c.n}|${t}`,
+        tip: `<b>${c.n} × ${t}</b>: ${answer(v)} → ${v}.<br>Source: faculty subject preference questionnaire.`, link: `PR|${c.n};PH|${t}` });
+    });
+    h += td(`<b>${best}</b>`, { tip: `Most ${c.n} can add to R1: the highest number in its row.` }) + '</tr>';
+  });
+  $('#tbl-P').innerHTML = h + '</table>';
+}
+
+function renderT() {
+  let h = '<table><tr><th class="l">Teacher</th>' + SLOTS.map(s => `<th data-k="TH|${s[0]}" data-tip="${esc(s[1])}">${s[0]}</th>`).join('') + '</tr>';
+  TEACHERS.forEach(t => {
+    h += `<tr><th class="l" data-k="TR|${t.n}">${t.n}</th>`;
+    T[t.n].forEach((v, j) => {
+      const s = SLOTS[j], colBest = Math.max(...TEACHERS.map(x => T[x.n][j]));
+      h += td(v, { c: `${vclass(v)}${v === colBest ? ' best' : ''}`, k: `T|${t.n}|${s[0]}`,
+        tip: `<b>${t.n} at ${s[0]}</b> (${s[1]}): ${timeWhy(v)}.<br>${t.n}'s answers: ${t.prefs}`, link: `TR|${t.n};TH|${s[0]}` });
+    });
+    h += '</tr>';
+  });
+  h += '<tr><th class="l">Column best</th>' + SLOTS.map((s, j) => {
+    const b = Math.max(...TEACHERS.map(x => T[x.n][j]));
+    return `<th class="${b < 1 ? 'best' : ''}" data-tip="Most any teacher can score at ${s[0]}.">${b}</th>`;
+  }).join('') + '</tr>';
+  $('#tbl-T').innerHTML = h + '</table>';
+}
+
+function renderTraces() {
+  let h = '<table><tr><th class="l">CMP row</th>' + TEACHERS.map(t => `<th>${t.n}</th>`).join('') + '</tr><tr><td class="l">P</td>';
+  P['CMP'].forEach((v, i) => h += td(v, { c: `${vclass(v)}${v === 1 ? ' best' : ''}`, tip: `If CMP goes to ${TEACHERS[i].n}, CMP adds ${v} to R1.`, link: `P|CMP|${TEACHERS[i].n}` }));
+  $('#tbl-cmp').innerHTML = h + '</tr></table>';
+
+  h = '<table><tr><th class="l">Class</th><th>Teacher</th><th>P</th><th>Units</th></tr>';
+  let sum = 0;
+  RUN1.forEach(([c, t]) => {
+    const v = P[c][ti(t)]; sum += v;
+    h += `<tr data-link="P|${c}|${t};C|${c};F|${t}">${td(c, { c: 'l' })}${td(t)}${td(v + (v === 0 ? ' (row all 0, anyone)' : ''), { c: vclass(v), tip: `Board 3 P: row ${c}, column ${t}.` })}${td(cls(c).units)}</tr>`;
+  });
+  $('#tbl-run1').innerHTML = h + `<tr><th class="l" colspan="2">R1</th><th>${sum}</th><th></th></tr></table>`;
+
+  h = '<table><tr><th>Slot</th><th>Teacher</th><th>T</th></tr>';
+  sum = 0;
+  RUN2.forEach(([s, t]) => {
+    const v = T[t][si(s)]; sum += v;
+    h += `<tr data-link="T|${t}|${s};F|${t}">${td(s, { tip: SLOTS[si(s)][1] })}${td(t)}${td(v + (v < 1 ? ' (nobody does better)' : ''), { c: vclass(v), tip: `Board 3 T: row ${t}, column ${s}.` })}</tr>`;
+  });
+  $('#tbl-run2').innerHTML = h + `<tr><th colspan="2">R2</th><th>${sum}</th></tr></table>`;
+}
+
+/* ---------- live part: timetable X and everything computed from it ---------- */
+let X = RUN5.map(r => ({ ...r }));
+
+function compute() {
+  const rows = X.map(r => ({ ...r, p: P[r.c][ti(r.t)] * TEACHERS[ti(r.t)].sen, tv: T[r.t][si(r.s)] * TEACHERS[ti(r.t)].sen, rm: RM * TEACHERS[ti(r.t)].sen }));
+  const R1 = rows.reduce((a, r) => a + r.p, 0), R2 = rows.reduce((a, r) => a + r.tv, 0), R3 = rows.reduce((a, r) => a + r.rm, 0);
+  const loads = TEACHERS.map(t => {
+    const mine = rows.filter(r => r.t === t.n);
+    const assigned = mine.reduce((a, r) => a + cls(r.c).units, 0);
+    const target = Math.round(TOTAL_UNITS * t.max / ALL_MAX * 100) / 100;
+    const dist = Math.abs(assigned - target);
+    return { ...t, mine, assigned, target, dist, ratio: dist / t.max, missing: Math.max(t.max - assigned, 0) };
+  });
+  const S = { 1: R1 / U[1], 2: R2 / U[2], 3: R3 / U[3] };
+  S[4] = 1 - loads.reduce((a, l) => a + l.ratio, 0) / loads.length;
+  const ft = loads.filter(l => l.type === 'Full-time');
+  S[5] = 1 - ft.reduce((a, l) => a + l.missing / l.max, 0) / ft.length;
+  const total = [1, 2, 3, 4, 5].reduce((a, k) => a + W[k] * S[k], 0);
+  const oldS = { 1: R1 / OLD_BOUND, 2: R2 / OLD_BOUND, 3: R3 / OLD_BOUND };
+  const oldTotal = W[1] * oldS[1] + W[2] * oldS[2] + W[3] * oldS[3] + W[4] * S[4] + W[5] * S[5];
+  return { rows, R1, R2, R3, loads, ft, S, total, oldS, oldTotal };
+}
+
+function renderLive() {
+  const r = compute();
+  const changed = X.some((x, i) => x.t !== RUN5[i].t);
+  $('#flag').textContent = changed ? 'You changed the timetable: all scores below are live.' : '';
+  $('#feasible-note').style.display = changed ? 'none' : '';
+
+  // Board 7
+  let h = '<table><tr><th class="l">Class</th><th>Timeslot</th><th>Room</th><th>Teacher</th><th>P</th><th>T</th><th>Rm</th></tr>';
+  r.rows.forEach((row, i) => {
+    const opts = TEACHERS.map(t => `<option${t.n === row.t ? ' selected' : ''}>${t.n}</option>`).join('');
+    const sel = `<select data-i="${i}" class="${row.t !== RUN5[i].t ? 'changed' : ''}" aria-label="Teacher for ${row.c}">${opts}</select>`;
+    h += `<tr data-link="P|${row.c}|${row.t};T|${row.t}|${row.s};C|${row.c};F|${row.t};L|${row.t}">` +
+      td(row.c, { c: 'l' }) + td(row.s, { tip: SLOTS[si(row.s)][1] }) +
+      td(row.room, { tip: `${cls(row.c).room} room, as Board 2 requires.` }) + `<td>${sel}</td>` +
+      td(row.p, { c: vclass(row.p), tip: `Board 3 P: row ${row.c}, column ${row.t} = ${answer(row.p)}. × sen 1.` }) +
+      td(row.tv, { c: vclass(row.tv), tip: `Board 3 T: row ${row.t}, column ${row.s}. × sen 1.` }) +
+      td(row.rm, { c: 'v5', tip: 'No room preferences saved → every allowed room scores 0.5.' }) + '</tr>';
+  });
+  h += `<tr><th class="l" colspan="4">Raw totals (all sen = 1)</th>` +
+    `<th data-tip="Sum of the P column = R1.">R1 = ${fmt(r.R1)}</th><th data-tip="Sum of the T column = R2.">R2 = ${fmt(r.R2)}</th><th data-tip="Sum of the Rm column = R3.">R3 = ${fmt(r.R3)}</th></tr></table>`;
+  $('#tbl-X').innerHTML = h;
+  document.querySelectorAll('#tbl-X select').forEach(s => s.addEventListener('change', e => { X[+e.target.dataset.i].t = e.target.value; renderLive(); }));
+
+  // S1–S3
+  $('#s123').innerHTML = [1, 2, 3].map(k => {
+    const R = [, r.R1, r.R2, r.R3][k];
+    return `<p class="formula" data-tip="R${k} from Board 7; U${k} from solver run ${k} (Board 6).">S${k} = R${k} ÷ U${k} = ${fmt(R)} ÷ ${U[k]} = ${fmt(r.S[k])}</p>`;
+  }).join('<br>');
+
+  // S4
+  h = '<table><tr><th class="l">Teacher</th><th>Assigned</th><th>Target</th><th>Distance</th><th>Distance ÷ max</th></tr>';
+  r.loads.forEach(l => {
+    const parts = l.mine.length ? l.mine.map(m => `${m.c} ${cls(m.c).units}`).join(' + ') : 'no classes';
+    h += `<tr data-k="L|${l.n}" class="${l.assigned > l.max ? 'bad' : ''}">${td(l.n, { c: 'l' })}` +
+      td(fmt(l.assigned, 2), { tip: `From Board 7: ${parts}.` }) +
+      td(l.target.toFixed(2), { tip: `${TOTAL_UNITS} × (${l.max} ÷ ${ALL_MAX}) = ${l.target.toFixed(2)}` }) +
+      td(fmt(l.dist, 2), { tip: `|${fmt(l.assigned, 2)} − ${l.target.toFixed(2)}| = ${fmt(l.dist, 2)}` }) +
+      td(l.ratio.toFixed(3), { tip: `${fmt(l.dist, 2)} ÷ ${l.max} (max) = ${l.ratio.toFixed(3)}` }) + '</tr>';
+  });
+  const avg4 = 1 - r.S[4];
+  h += `<tr><th class="l" colspan="4">Average of the last column</th><th data-tip="Sum of the 8 values ÷ 8.">${avg4.toFixed(3)}</th></tr></table>`;
+  h += `<p class="formula">S4 = 1 − ${avg4.toFixed(3)} = ${r.S[4].toFixed(3)}</p>`;
+  $('#tbl-S4').innerHTML = h;
+
+  // S5
+  h = '<table><tr><th class="l">Full-time teacher</th><th>Missing units (24 − assigned)</th><th>Missing ÷ 24</th></tr>';
+  r.ft.forEach(l => h += `<tr data-k="L|${l.n}">${td(l.n, { c: 'l' })}${td(fmt(l.missing, 2), { tip: `${l.max} − ${fmt(l.assigned, 2)} assigned = ${fmt(l.missing, 2)}` })}${td(fmt(l.missing / l.max), { tip: `${fmt(l.missing, 2)} ÷ ${l.max}` })}</tr>`);
+  const avg5 = 1 - r.S[5];
+  h += `<tr><th class="l" colspan="2">Average</th><th data-tip="Sum of the 4 values ÷ 4.">${avg5.toFixed(3)}</th></tr></table>`;
+  h += `<p class="formula">S5 = 1 − ${avg5.toFixed(3)} = ${r.S[5].toFixed(3)}</p>`;
+  $('#tbl-S5').innerHTML = h;
+
+  // Total
+  const names = { 1: 'S1 Subject preference', 2: 'S2 Time preference', 3: 'S3 Room preference', 4: 'S4 Balanced loads', 5: 'S5 Full-time loaded' };
+  h = '<table><tr><th class="l">Category</th><th>Weight</th><th>Score</th><th>Weight × Score</th></tr>';
+  [1, 2, 3, 4, 5].forEach(k => h += `<tr>${td(names[k], { c: 'l' })}${td(W[k], { tip: 'Category weight set in the notebook settings.' })}${td(fmt(r.S[k]), { tip: `S${k} from above.` })}${td(fmt(W[k] * r.S[k]), { tip: `${W[k]} × ${fmt(r.S[k])}` })}</tr>`);
+  h += `<tr><th class="l" colspan="3">Total (max possible 9)</th><th data-tip="Sum of the last column. The solver makes this as big as possible.">${fmt(r.total)}</th></tr></table>`;
+  $('#tbl-total').innerHTML = h;
+
+  // Board 9
+  const lab = { 1: 'S1 Subject', 2: 'S2 Time', 3: 'S3 Room' }, Rv = { 1: r.R1, 2: r.R2, 3: r.R3 };
+  h = '<table><tr><th class="l">Category</th><th>Raw</th><th>Old: ÷ 10</th><th>Utopia: ÷ U</th><th>Best possible, old</th><th>Best possible, utopia</th></tr>';
+  [1, 2, 3].forEach(k => h += `<tr>${td(lab[k], { c: 'l' })}${td(fmt(Rv[k]))}${td(fmt(r.oldS[k]), { tip: `${fmt(Rv[k])} ÷ 10` })}${td(`${fmt(Rv[k])} ÷ ${U[k]} = ${fmt(r.S[k])}`)}${td(`${U[k]} ÷ 10 = ${fmt(U[k] / 10)}`, { c: U[k] < 10 ? 'v0' : '', tip: `Even the best possible R${k} (${U[k]}) only reaches ${fmt(U[k] / 10)} with the old bound.` })}${td(1)}</tr>`);
+  h += `<tr><th class="l">Total</th><th></th><th data-tip="Same timetable, graded with the old bound.">${fmt(r.oldTotal)}</th><th data-tip="Same timetable, graded with utopia.">${fmt(r.total)}</th><th></th><th></th></tr></table>`;
+  $('#tbl-compare').innerHTML = h;
+
+  // Board 10
+  const over = r.loads.filter(l => l.assigned > l.max);
+  const busy = r.loads.filter(l => l.mine.length > 1).map(l => `${l.n} has ${l.mine.map(m => m.s).join(', ')}`).join('; ');
+  $('#checks').innerHTML = [
+    `<li><b>H1:</b> 10 classes, 10 rows in X, each with one slot, room and teacher <span class="ok">✓</span></li>`,
+    `<li><b>H2:</b> no room appears twice in the same slot (every slot is used once) <span class="ok">✓</span></li>`,
+    `<li><b>H3:</b> ${busy || 'no teacher has two classes'}: no slot repeats for a teacher <span class="ok">✓</span></li>`,
+    `<li><b>H4:</b> M1–M6 and T1–T4 each used exactly once by BSGD 1-1 <span class="ok">✓</span></li>`,
+    over.length
+      ? `<li><b>H5:</b> ${over.map(l => `${l.n} ${fmt(l.assigned, 2)} &gt; ${l.max}`).join(', ')} <span class="no">✗ broken: the solver would never pick this</span></li>`
+      : `<li><b>H5:</b> ${r.loads.filter(l => l.assigned > 3).map(l => `${l.n} ${fmt(l.assigned, 2)} ≤ ${l.max}`).join(', ')}, everyone else ≤ 3 <span class="ok">✓</span></li>`,
+  ].join('');
+}
+
+$('#btn-swap').addEventListener('click', () => { X.find(x => x.c === 'REED 1').t = 'Cuizon'; renderLive(); });
+$('#btn-reset').addEventListener('click', () => { X = RUN5.map(r => ({ ...r })); renderLive(); });
+
+/* ---------- hover: tooltip + cross-highlight ---------- */
+const tip = $('#tip');
+let lit = [];
+function clearLit() { lit.forEach(e => e.classList.remove('hl', 'hlrow')); lit = []; }
+document.addEventListener('mouseover', e => {
+  const t = e.target.closest('[data-tip]');
+  if (t) { tip.innerHTML = t.dataset.tip; tip.classList.add('show'); } else tip.classList.remove('show');
+  clearLit();
+  const l = e.target.closest('[data-link]');
+  if (l) l.dataset.link.split(';').forEach(k => document.querySelectorAll(`[data-k="${CSS.escape(k)}"]`).forEach(el => {
+    el.classList.add(el.tagName === 'TR' ? 'hlrow' : 'hl'); lit.push(el);
+  }));
+});
+document.addEventListener('mousemove', e => {
+  if (!tip.classList.contains('show')) return;
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + pad, y = e.clientY + pad;
+  if (x + w > innerWidth - 8) x = e.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = e.clientY - h - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+
+/* ---------- nav: mark the board in view ---------- */
+const links = [...document.querySelectorAll('nav a')];
+const io = new IntersectionObserver(es => es.forEach(en => {
+  if (en.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+}), { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('h2[id]').forEach(h => io.observe(h));
+
+renderInputs(); renderP(); renderT(); renderTraces(); renderLive();
+</script>
 </body>
 </html>
