@@ -86,7 +86,7 @@
 
 <main>
 <h1>TIMBLE CP-SAT: Board Simulation Roadmap</h1>
-<p class="small">Data: the latest notebook run (run5, forecast 2, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number comes from that run's snapshot, rebuilt with the notebook's rules. U1, U2, U3 were computed with CP-SAT (1 worker, seed 0) and proved optimal.</p>
+<p class="small">Data: the latest CP-SAT run (run8, forecast 3, input version forecast3_v2_12-15-26, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number comes from that run's inputs.json, matrices.json and result.json. U1, U2, U3 were computed with CP-SAT (1 worker, seed 0).</p>
 <p class="small"><b>Hover</b> any number to see where it comes from. Hovering a timetable row lights up the cells it uses in the other boards. On Board 7 you can <b>change a teacher</b> and every score updates.</p>
 
 <h2 id="legend">Legend <span class="small">(write this in the corner of the board first)</span></h2>
@@ -184,7 +184,7 @@
 <tr><td>2</td><td class="l">What is the highest time total R2?</td><td><b>U2 = 9</b></td><td class="l">Every slot is used once (H4), so add the "Column best" row of T: 8 × 1 + 2 × 0.5 = 9</td></tr>
 <tr><td>3</td><td class="l">What is the highest room total R3?</td><td><b>U3 = 5</b></td><td class="l">10 classes × 0.5 = 5</td></tr>
 </table>
-<div class="note">Here we can read U1, U2, U3 straight off the matrices because H3 and H5 never get in the way (all classes are at different times, and no one would exceed their units). In bigger data the rules usually block some of the "row best" choices, which is why a solver run is needed. In this run CP-SAT returned exactly these values and proved them optimal.</div>
+<div class="note">Here we can read U1, U2, U3 straight off the matrices because H3 and H5 never get in the way (all classes are at different times, and no one would exceed their units). In bigger data the rules usually block some of the "row best" choices, which is why a solver run is needed. In run8, CP-SAT proved U1 = 7 (0.6 s) and U2 = 9 (12.8 s) OPTIMAL. Run 3 stopped at its 30 s limit with U3 = 5 (status FEASIBLE), but 5 is already the ceiling (every allowed room scores 0.5), so nothing can beat it.</div>
 
 <h3>How to trace each utopia value: ceiling → build → check</h3>
 <ol>
@@ -204,7 +204,7 @@
 <div id="tbl-run1"></div>
 <p><b>Check:</b></p>
 <ul>
-  <li><b>H5:</b> Bandalan 3 + 3 + 3 = 9 ≤ 24; Alolor 3 + 0 = 3 ≤ 12; everyone else ≤ 3 ✓</li>
+  <li><b>H5:</b> Bandalan 3 + 3 + 3 = 9 ≤ 24; Alolor 3 + 1 = 4 ≤ 12; everyone else ≤ 3 ✓</li>
   <li><b>H3, H4:</b> put each class in its own timeslot (10 classes, 10 slots), so no teacher or block clashes ✓</li>
   <li><b>H1, H2:</b> every class has one teacher, one slot and one room of its type; one class per slot, so rooms never clash ✓</li>
 </ul>
@@ -225,14 +225,14 @@
 <!-- ============================================================ -->
 <h2 id="b7"><span class="tag">Board 7</span>Solver run 4: the real timetable X</h2>
 <p>The solver now maximizes Total = 3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5, with U1, U2, U3 fixed.</p>
-<p class="small">This is the timetable run5 actually produced. Run5 used the old bound, so the utopia version may pick a slightly different timetable; the steps are the same.</p>
+<p class="small">This is the timetable run8 actually produced, graded with the utopia values (total 6.711).</p>
 <div class="bar">
-  <button class="primary" id="btn-swap">Try: give REED 1 to Cuizon</button>
-  <button id="btn-reset">Reset to run5</button>
+  <button class="primary" id="btn-swap">Try: give I-COMP to Bayocot</button>
+  <button id="btn-reset">Reset to run8</button>
   <span class="flag" id="flag"></span>
 </div>
 <div class="scroll" id="tbl-X"></div>
-<div class="note" id="feasible-note">Run5's status was <b>FEASIBLE</b>, not OPTIMAL: the time limit ended before the solver proved this was the best. REED 1 got Bandalan (Can Teach, 0.5) although Cuizon (Must Teach, 1) was free. Press the button above to see that swap raise R1 to 7 and S4 too, with nothing getting worse.</div>
+<div class="note" id="feasible-note">Run8's status was <b>FEASIBLE</b>, not OPTIMAL: the solver found 11 improving timetables in 210 s, but the time limit ended before it proved this one was the best. I-COMP got Bandalan (Can Teach, 0.5) although Bayocot (Must Teach, 1) is free at T2 and prefers that time. Press the button above: R1 goes from 5.5 to 6 and the Total from 6.711 to 6.926. Bandalan and Bayocot just swap loads (3 and 6), so S4 and S5 stay the same.</div>
 
 <!-- ============================================================ -->
 <h2 id="b8"><span class="tag">Board 8</span>Score the timetable</h2>
@@ -253,9 +253,9 @@
 <tr><th class="l">Symbol</th><th class="l">Meaning</th><th class="l">Where it comes from</th></tr>
 <tr><td>max</td><td class="l">the most units a teacher may carry</td><td class="l">Faculty table, "max load units": part-time 12, full-time 24 (the same number H5 uses)</td></tr>
 <tr><td>everyone's max</td><td class="l">all teachers' max added up</td><td class="l">4 part-time × 12 + 4 full-time × 24 = 48 + 96 = 144</td></tr>
-<tr><td>total units</td><td class="l">units of all classes to be taught</td><td class="l">Board 1: 3 + 3 + 3 + 3 + 0 + 3 + 3 + 2 + 3 + 3 = 26</td></tr>
+<tr><td>total units</td><td class="l">units of all classes to be taught</td><td class="l">Board 1: 3 + 3 + 3 + 3 + 1 + 3 + 3 + 2 + 3 + 3 = 27</td></tr>
 <tr><td>assigned</td><td class="l">units a teacher got in the timetable</td><td class="l">add the units of that teacher's classes in X (Board 7)</td></tr>
-<tr><td>target</td><td class="l">the teacher's fair share of the 26 units</td><td class="l">total units × (max ÷ everyone's max)</td></tr>
+<tr><td>target</td><td class="l">the teacher's fair share of the 27 units</td><td class="l">total units × (max ÷ everyone's max)</td></tr>
 <tr><td>distance</td><td class="l">how far the teacher is from their fair share</td><td class="l">|assigned − target| (always positive)</td></tr>
 <tr><td>missing</td><td class="l">units a full-time teacher is short of a full load</td><td class="l">max − assigned (0 if already full)</td></tr>
 </table>
@@ -264,8 +264,8 @@
 <p><b>What it means:</b> share the classes fairly, so no teacher is overloaded while another gets nothing. S4 = 1 means everyone has exactly their fair share.</p>
 <p><b>Why a target?</b> Fair does not mean equal. A full-time teacher (max 24) should carry twice what a part-time teacher (max 12) carries, so each share is in proportion to the teacher's max.</p>
 <p class="formula">target = total units × (max ÷ everyone's max)</p>
-<p>Part-time: 26 × (12 ÷ 144) = <b>2.17</b>. Full-time: 26 × (24 ÷ 144) = <b>4.33</b>. Check: 4 × 2.17 + 4 × 4.33 = 26 ✓ (all units shared out).</p>
-<p><b>Why distance?</b> It measures unfairness. Too much (Bandalan, 9 vs 4.33) and too little (Cuizon, 0 vs 4.33) both count as off.</p>
+<p>Part-time: 27 × (12 ÷ 144) = <b>2.25</b>. Full-time: 27 × (24 ÷ 144) = <b>4.5</b>. Check: 4 × 2.25 + 4 × 4.5 = 9 + 18 = 27 ✓ (all units shared out).</p>
+<p><b>Why distance?</b> It measures unfairness. Too much (Gadiane, 11 vs 4.5) and too little (Aliazon, 0 vs 2.25) both count as off.</p>
 <p><b>Why ÷ max?</b> Being 2 units off matters more to a part-timer (out of 12) than to a full-timer (out of 24). Dividing by max puts every teacher on the same 0–1 scale.</p>
 <p class="formula">S4 = 1 − average of (distance ÷ max)</p>
 <div id="tbl-S4"></div>
@@ -275,7 +275,7 @@
 <p><b>Why missing ÷ max?</b> Same reason as S4: it turns each teacher's shortfall into a 0–1 fraction (0 = full, 1 = nothing assigned).</p>
 <p class="formula">S5 = 1 − average over full-time teachers of (missing ÷ max)</p>
 <div id="tbl-S5"></div>
-<p class="small">S5 is low because there are only 26 units of classes for 96 full-time units of capacity. No timetable can fill everyone.</p>
+<p class="small">S5 is low because there are only 27 units of classes for 96 full-time units of capacity. No timetable can fill everyone.</p>
 
 <h3>Total</h3>
 <div id="tbl-total"></div>
@@ -294,7 +294,7 @@
 <div id="tip"></div>
 
 <script>
-/* ---------- data: run5 snapshot, rebuilt with the notebook's rules ---------- */
+/* ---------- data: run8 (exports/runs/run8_forecast3_12-15-26) ---------- */
 const TEACHERS = [
   { n: 'Alolor',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF & TTh 7:30–9:00. Unavailable MWF 9:00–12:30, TTh 9:00–12:00.' },
   { n: 'Abello',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF 7:30–12:00, TTh 7:30–9:30.' },
@@ -308,14 +308,14 @@ const TEACHERS = [
 const CLASSES = [
   { n: 'CMP',        units: 3, room: 'Lecture', name: 'Computing Math Prep' },
   { n: 'DRAW',       units: 3, room: 'Lab',     name: 'Free Hand and Digital Drawing' },
-  { n: 'EP 1',       units: 3, room: 'Lecture', name: 'EP 1' },
+  { n: 'EP 1',       units: 3, room: 'Lecture', name: 'English Proficiency Level 1 (Lec/Lab)' },
   { n: 'GE MMW',     units: 3, room: 'Lecture', name: 'Mathematics in the Modern World' },
-  { n: 'GUIDANCE 1', units: 0, room: 'Lecture', name: 'Guidance 1' },
+  { n: 'GUIDANCE 1', units: 1, room: 'Lecture', name: 'Adjustment to Josenian College Life' },
   { n: 'I-COMP',     units: 3, room: 'Lecture', name: 'Introduction to Computing' },
-  { n: 'NSTP 1',     units: 3, room: 'Lecture', name: 'NSTP 1' },
-  { n: 'PATHFIT 1',  units: 2, room: 'Lecture', name: 'PATHFIT 1' },
-  { n: 'PROG 1',     units: 3, room: 'Lab',     name: 'Programming 1' },
-  { n: 'REED 1',     units: 3, room: 'Lecture', name: 'REED 1' },
+  { n: 'NSTP 1',     units: 3, room: 'Lecture', name: 'Civic Welfare Training Service (CWTS) 11 / ROTC 11' },
+  { n: 'PATHFIT 1',  units: 2, room: 'Lecture', name: 'Movement Competency Training' },
+  { n: 'PROG 1',     units: 3, room: 'Lab',     name: 'Computer Programming 1' },
+  { n: 'REED 1',     units: 3, room: 'Lecture', name: 'Initium Fidel: An Introduction to Doing Catholic Theology' },
 ];
 const SLOTS = [
   ['M1', 'MWF 7:30–8:30'], ['M2', 'MWF 8:30–9:30'], ['M3', 'MWF 9:30–10:30'], ['M4', 'MWF 10:30–11:30'],
@@ -346,22 +346,22 @@ const T = {
   'Formentera': [1, 1, 0, 0, 0, .5, 1, 0, 0, .5],
   'Gadiane':    [.5, .5, 1, 1, 1, .5, .5, 1, 1, .5],
 };
-// run5's timetable, in slot order
-const RUN5 = [
-  { c: 'GUIDANCE 1', s: 'M1', room: 'IC1009', t: 'Alolor' },
-  { c: 'PROG 1',     s: 'M2', room: 'IC1002', t: 'Aliazon' },
-  { c: 'I-COMP',     s: 'M3', room: 'IC1601', t: 'Bayocot' },
-  { c: 'DRAW',       s: 'M4', room: 'IC1005', t: 'Bandalan' },
-  { c: 'PATHFIT 1',  s: 'M5', room: 'IC1009', t: 'Gadiane' },
-  { c: 'REED 1',     s: 'M6', room: 'IC1603', t: 'Bandalan' },
-  { c: 'EP 1',       s: 'T1', room: 'IC1009', t: 'Abello' },
-  { c: 'CMP',        s: 'T2', room: 'IC1009', t: 'Gadiane' },
-  { c: 'GE MMW',     s: 'T3', room: 'IC1009', t: 'Bandalan' },
-  { c: 'NSTP 1',     s: 'T4', room: 'IC1601', t: 'Alolor' },
+// run8's timetable, in slot order
+const RUN8 = [
+  { c: 'PROG 1',     s: 'M1', room: 'IC1004', t: 'Abello' },
+  { c: 'NSTP 1',     s: 'M2', room: 'IC1601', t: 'Bandalan' },
+  { c: 'REED 1',     s: 'M3', room: 'IC1603', t: 'Cuizon' },
+  { c: 'DRAW',       s: 'M4', room: 'IC1003', t: 'Gadiane' },
+  { c: 'CMP',        s: 'M5', room: 'IC1601', t: 'Gadiane' },
+  { c: 'PATHFIT 1',  s: 'M6', room: 'IC1601', t: 'Gadiane' },
+  { c: 'GUIDANCE 1', s: 'T1', room: 'IC1603', t: 'Alolor' },
+  { c: 'I-COMP',     s: 'T2', room: 'IC1602', t: 'Bandalan' },
+  { c: 'EP 1',       s: 'T3', room: 'IC1602', t: 'Gadiane' },
+  { c: 'GE MMW',     s: 'T4', room: 'IC1601', t: 'Bayocot' },
 ];
 const U = { 1: 7, 2: 9, 3: 5 }, OLD_BOUND = 10, RM = .5;
 const W = { 1: 3, 2: 2, 3: 1, 4: 1, 5: 2 };
-const TOTAL_UNITS = 26, ALL_MAX = 144;
+const TOTAL_UNITS = 27, ALL_MAX = 144;
 const RUN1 = [['CMP', 'Bayocot'], ['DRAW', 'Bandalan'], ['EP 1', 'Bandalan'], ['GE MMW', 'Bandalan'], ['GUIDANCE 1', 'Alolor'],
   ['I-COMP', 'Abello'], ['NSTP 1', 'Alolor'], ['PATHFIT 1', 'Gadiane'], ['PROG 1', 'Aliazon'], ['REED 1', 'Cuizon']];
 const RUN2 = [['M1', 'Alolor'], ['M2', 'Abello'], ['M3', 'Bayocot'], ['M4', 'Cuizon'], ['M5', 'Gadiane'], ['M6', 'Bandalan'],
@@ -453,7 +453,7 @@ function renderTraces() {
 }
 
 /* ---------- live part: timetable X and everything computed from it ---------- */
-let X = RUN5.map(r => ({ ...r }));
+let X = RUN8.map(r => ({ ...r }));
 
 function compute() {
   const rows = X.map(r => ({ ...r, p: P[r.c][ti(r.t)] * TEACHERS[ti(r.t)].sen, tv: T[r.t][si(r.s)] * TEACHERS[ti(r.t)].sen, rm: RM * TEACHERS[ti(r.t)].sen }));
@@ -477,7 +477,7 @@ function compute() {
 
 function renderLive() {
   const r = compute();
-  const changed = X.some((x, i) => x.t !== RUN5[i].t);
+  const changed = X.some((x, i) => x.t !== RUN8[i].t);
   $('#flag').textContent = changed ? 'You changed the timetable: all scores below are live.' : '';
   $('#feasible-note').style.display = changed ? 'none' : '';
 
@@ -485,7 +485,7 @@ function renderLive() {
   let h = '<table><tr><th class="l">Class</th><th>Timeslot</th><th>Room</th><th>Teacher</th><th>P</th><th>T</th><th>Rm</th></tr>';
   r.rows.forEach((row, i) => {
     const opts = TEACHERS.map(t => `<option${t.n === row.t ? ' selected' : ''}>${t.n}</option>`).join('');
-    const sel = `<select data-i="${i}" class="${row.t !== RUN5[i].t ? 'changed' : ''}" aria-label="Teacher for ${row.c}">${opts}</select>`;
+    const sel = `<select data-i="${i}" class="${row.t !== RUN8[i].t ? 'changed' : ''}" aria-label="Teacher for ${row.c}">${opts}</select>`;
     h += `<tr data-link="P|${row.c}|${row.t};T|${row.t}|${row.s};C|${row.c};F|${row.t};L|${row.t}">` +
       td(row.c, { c: 'l' }) + td(row.s, { tip: SLOTS[si(row.s)][1] }) +
       td(row.room, { tip: `${cls(row.c).room} room, as Board 2 requires.` }) + `<td>${sel}</td>` +
@@ -555,8 +555,8 @@ function renderLive() {
   ].join('');
 }
 
-$('#btn-swap').addEventListener('click', () => { X.find(x => x.c === 'REED 1').t = 'Cuizon'; renderLive(); });
-$('#btn-reset').addEventListener('click', () => { X = RUN5.map(r => ({ ...r })); renderLive(); });
+$('#btn-swap').addEventListener('click', () => { X.find(x => x.c === 'I-COMP').t = 'Bayocot'; renderLive(); });
+$('#btn-reset').addEventListener('click', () => { X = RUN8.map(r => ({ ...r })); renderLive(); });
 
 /* ---------- hover: tooltip + cross-highlight ---------- */
 const tip = $('#tip');
