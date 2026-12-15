@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TIMBLE CP-SAT: Board Simulation Roadmap</title>
+<style>
+  body { font-family: "Times New Roman", serif; font-size: 12pt; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #111; line-height: 1.45; }
+  h1 { font-size: 18pt; margin-bottom: 4px; }
+  h2 { font-size: 14pt; margin-top: 30px; border-bottom: 2px solid #333; padding-bottom: 3px; }
+  h3 { font-size: 12pt; margin: 16px 0 6px; }
+  .board { display: inline-block; background: #1f3b2c; color: #f4f1e8; padding: 2px 8px; border-radius: 4px; font-size: 10.5pt; margin-right: 6px; }
+  .say { background: #fff8dc; border-left: 4px solid #d4a017; padding: 6px 10px; margin: 8px 0; }
+  .note { background: #eef4fb; border-left: 4px solid #3a6ea5; padding: 6px 10px; margin: 8px 0; }
+  table { border-collapse: collapse; margin: 8px 0 12px; font-size: 11pt; }
+  th, td { border: 1px solid #888; padding: 3px 7px; text-align: center; }
+  th { background: #eee; }
+  td.l, th.l { text-align: left; }
+  .best { background: #ffe08a; font-weight: bold; }
+  .pick { background: #b9e4c3; font-weight: bold; }
+  .zero { color: #b00; }
+  .formula { font-family: "Cambria Math", "Times New Roman", serif; background: #f6f6f6; padding: 6px 10px; display: inline-block; margin: 4px 0; }
+  ol li, ul li { margin: 3px 0; }
+  .small { font-size: 10.5pt; color: #444; }
+</style>
+</head>
+<body>
+
+<h1>TIMBLE CP-SAT: Board Simulation Roadmap</h1>
+<p class="small">Data: the latest notebook run (run5, forecast 2, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number below comes from that run's snapshot, rebuilt with the notebook's rules. The utopia values U1, U2, U3 were computed with CP-SAT (1 worker, seed 0) and proved optimal.</p>
+
+<h2>Legend (write this in the corner of the board first)</h2>
+<table>
+<tr><th class="l">Symbol</th><th class="l">Meaning</th></tr>
+<tr><td>P</td><td class="l">subject score of a teacher for a class: Must Teach 1, Can Teach 0.5, Cannot Teach or no answer 0</td></tr>
+<tr><td>T</td><td class="l">time score of a teacher for a timeslot: Preferred 1, Neutral 0.5, Unavailable 0</td></tr>
+<tr><td>Rm</td><td class="l">room score of a class for a room: Preferred room 1, any other allowed room 0.5</td></tr>
+<tr><td>sen</td><td class="l">seniority multiplier of a teacher (blank counts as 1)</td></tr>
+<tr><td>X</td><td class="l">the timetable: which teacher, timeslot and room each class gets</td></tr>
+<tr><td>R1, R2, R3</td><td class="l">raw totals of the timetable: add up P × sen, T × sen, Rm × sen for the choices in X</td></tr>
+<tr><td>U1, U2, U3</td><td class="l">utopia values: the highest R1, R2, R3 any timetable that obeys H1–H5 can reach (found by the solver)</td></tr>
+<tr><td>S1, S2, S3</td><td class="l">0–1 scores: S1 = R1 ÷ U1, S2 = R2 ÷ U2, S3 = R3 ÷ U3</td></tr>
+<tr><td>S4</td><td class="l">balanced loads score (0–1)</td></tr>
+<tr><td>S5</td><td class="l">full-time loaded score (0–1)</td></tr>
+<tr><td>Total</td><td class="l">3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5 (the solver makes this as big as possible)</td></tr>
+</table>
+
+<h2>The roadmap at a glance</h2>
+<ol>
+  <li><span class="board">Board 1</span> Inputs: the lists (classes, teachers, timeslots, rooms)</li>
+  <li><span class="board">Board 2</span> Permission matrices: what is allowed at all (hard)</li>
+  <li><span class="board">Board 3</span> Score matrices: P, T, Rm (soft, 0–1)</li>
+  <li><span class="board">Board 4</span> Seniority: multiply the scores</li>
+  <li><span class="board">Board 5</span> The hard rules H1–H5</li>
+  <li><span class="board">Board 6</span> <b>Solver runs 1–3:</b> utopia values U1, U2, U3</li>
+  <li><span class="board">Board 7</span> <b>Solver run 4:</b> the real timetable X</li>
+  <li><span class="board">Board 8</span> Score the timetable: R, S, Total</li>
+  <li><span class="board">Board 9</span> Old bound vs utopia (why we changed it)</li>
+  <li><span class="board">Board 10</span> Check: H1–H5 all hold</li>
+</ol>
+<div class="say">Order to remember: <b>inputs → allowed → scores → seniority → rules → utopia (solver ×3) → timetable (solver ×1) → score → check.</b></div>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 1</span> Inputs (the snapshot)</h2>
+
+<h3>Classes (offerings): 10, all for block BSGD 1-1</h3>
+<table>
+<tr><th class="l">Class</th><th>Units</th><th>Room type</th><th>Minutes / week</th></tr>
+<tr><td class="l">CMP</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">DRAW</td><td>3</td><td>Lab</td><td>180</td></tr>
+<tr><td class="l">EP 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">GE MMW</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">GUIDANCE 1</td><td>0</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">I-COMP</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">NSTP 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">PATHFIT 1</td><td>2</td><td>Lecture</td><td>180</td></tr>
+<tr><td class="l">PROG 1</td><td>3</td><td>Lab</td><td>180</td></tr>
+<tr><td class="l">REED 1</td><td>3</td><td>Lecture</td><td>180</td></tr>
+<tr><th class="l">Total</th><th>26</th><th></th><th></th></tr>
+</table>
+
+<h3>Teachers (active faculty): 8</h3>
+<table>
+<tr><th class="l">Teacher</th><th>Type</th><th>Max units</th><th>sen</th></tr>
+<tr><td class="l">Alolor</td><td>Part-time</td><td>12</td><td>1</td></tr>
+<tr><td class="l">Abello</td><td>Part-time</td><td>12</td><td>1</td></tr>
+<tr><td class="l">Aliazon</td><td>Part-time</td><td>12</td><td>1</td></tr>
+<tr><td class="l">Bandalan</td><td>Full-time</td><td>24</td><td>1</td></tr>
+<tr><td class="l">Bayocot</td><td>Full-time</td><td>24</td><td>1</td></tr>
+<tr><td class="l">Cuizon</td><td>Full-time</td><td>24</td><td>1</td></tr>
+<tr><td class="l">Formentera</td><td>Part-time</td><td>12</td><td>1</td></tr>
+<tr><td class="l">Gadiane</td><td>Full-time</td><td>24</td><td>1</td></tr>
+</table>
+<div class="note">In the current database every active teacher has seniority 1. The two teachers with seniority 2 (Homecillo, Tan) are inactive, so they are not in this run.</div>
+
+<h3>Timeslots: short names for the board</h3>
+<table>
+<tr><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th></tr>
+<tr><td>MWF 7:30–8:30</td><td>MWF 8:30–9:30</td><td>MWF 9:30–10:30</td><td>MWF 10:30–11:30</td><td>MWF 11:30–12:30</td><td>MWF 12:30–1:30</td><td>TTh 7:30–9:00</td><td>TTh 9:00–10:30</td><td>TTh 10:30–12:00</td><td>TTh 12:00–1:30</td></tr>
+</table>
+<p class="small">The snapshot also has three 5-hour MWF slots (300 minutes). No class needs 300 minutes, so they drop out on Board 2.</p>
+
+<h3>Rooms: 12</h3>
+<p>Lecture: IC1009, IC1601, IC1602, IC1603. Lab: IC1001 to IC1008.</p>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 2</span> Permission matrices (hard: 1 = allowed, 0 = not)</h2>
+<ul>
+  <li><b>Class × Timeslot:</b> 1 if the class's minutes per week equal the slot's. All 10 classes need 180, so every class may use M1–M6 and T1–T4. The 5-hour slots get 0.</li>
+  <li><b>Class × Room:</b> 1 if the room type matches. Lecture classes may use the 4 lecture rooms; DRAW and PROG 1 may use the 8 labs.</li>
+  <li><b>Room × Timeslot:</b> no rooms are blocked in this run, so every cell is 1.</li>
+</ul>
+<div class="say">Say: "These are not scores. A 0 here means the choice does not exist for the solver."</div>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 3</span> Score matrices (soft, 0 to 1)</h2>
+
+<h3>P: Class × Teacher (subject score)</h3>
+<table>
+<tr><th class="l">Class</th><th>Alolor</th><th>Abello</th><th>Aliazon</th><th>Bandalan</th><th>Bayocot</th><th>Cuizon</th><th>Formentera</th><th>Gadiane</th><th>Row best</th></tr>
+<tr><td class="l">CMP</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td class="best">1</td><td><b>1</b></td></tr>
+<tr><td class="l">DRAW</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0</b></td></tr>
+<tr><td class="l">EP 1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0</b></td></tr>
+<tr><td class="l">GE MMW</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="best">0.5</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0.5</b></td></tr>
+<tr><td class="l">GUIDANCE 1</td><td class="best">0.5</td><td class="zero">0</td><td class="best">0.5</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td><b>0.5</b></td></tr>
+<tr><td class="l">I-COMP</td><td class="zero">0</td><td class="best">1</td><td class="zero">0</td><td>0.5</td><td class="best">1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td><b>1</b></td></tr>
+<tr><td class="l">NSTP 1</td><td class="best">1</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="zero">0</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td><b>1</b></td></tr>
+<tr><td class="l">PATHFIT 1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="best">1</td><td><b>1</b></td></tr>
+<tr><td class="l">PROG 1</td><td class="best">1</td><td class="best">1</td><td class="best">1</td><td>0.5</td><td class="best">1</td><td class="zero">0</td><td class="best">1</td><td class="zero">0</td><td><b>1</b></td></tr>
+<tr><td class="l">REED 1</td><td class="zero">0</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td>0.5</td><td><b>1</b></td></tr>
+</table>
+<div class="note">DRAW and EP 1 are all zeros: no active teacher answered for them (EP 1's only answer is from Homecillo, who is inactive). No answer counts as Cannot Teach = 0, but the class can still be assigned. Zero satisfaction is allowed.</div>
+
+<h3>T: Teacher × Timeslot (time score)</h3>
+<p class="small">Rule: if any meeting touches an Unavailable range → 0. Else if every meeting fits inside a Preferred range → 1. Else → 0.5.</p>
+<table>
+<tr><th class="l">Teacher</th><th>M1</th><th>M2</th><th>M3</th><th>M4</th><th>M5</th><th>M6</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th></tr>
+<tr><td class="l">Alolor</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td></tr>
+<tr><td class="l">Abello</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>0.5</td><td>0.5</td><td>0.5</td></tr>
+<tr><td class="l">Aliazon</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>0.5</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>0.5</td></tr>
+<tr><td class="l">Bandalan</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td class="zero">0</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">Bayocot</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">Cuizon</td><td class="zero">0</td><td class="zero">0</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td class="zero">0</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">Formentera</td><td>1</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td><td>1</td><td class="zero">0</td><td class="zero">0</td><td>0.5</td></tr>
+<tr><td class="l">Gadiane</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>1</td><td>0.5</td><td>0.5</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><th class="l">Column best</th><th>1</th><th>1</th><th>1</th><th>1</th><th>1</th><th class="best">0.5</th><th>1</th><th>1</th><th>1</th><th class="best">0.5</th></tr>
+</table>
+<div class="note">M6 and T4 end at 1:30 PM. Nobody's Preferred range reaches 1:30, so the best anyone can score there is 0.5.</div>
+
+<h3>Rm: Class × Room (room score)</h3>
+<p>No room preferences are saved in this run, so <b>every allowed room scores 0.5</b>. One line on the board is enough.</p>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 4</span> Seniority</h2>
+<p>Each score is multiplied by the teacher's seniority: P × sen, T × sen, Rm × sen.</p>
+<p>Worked example: if Gadiane had sen 2, his "Must Teach CMP" would count 1 × 2 = 2 instead of 1. That is how a senior teacher wins when two teachers want the same class.</p>
+<div class="say">Say: "In this run every active teacher has sen = 1, so the multiplied matrices are the same as Board 3. The rule is still there and kicks in once a senior teacher is active."</div>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 5</span> Hard rules (must all hold)</h2>
+<table>
+<tr><th>Code</th><th class="l">Rule</th><th class="l">What it means in this run</th></tr>
+<tr><td>H1</td><td class="l">Every class gets exactly one timeslot, one room and one teacher</td><td class="l">All 10 classes are placed</td></tr>
+<tr><td>H2</td><td class="l">No room holds two classes at the same time</td><td class="l"></td></tr>
+<tr><td>H3</td><td class="l">No teacher teaches two classes at the same time</td><td class="l"></td></tr>
+<tr><td>H4</td><td class="l">No block (student group) has two classes at the same time</td><td class="l"><b>All 10 classes are for BSGD 1-1, so they need 10 different timeslots.</b> There are exactly 10 (M1–M6, T1–T4), so every slot gets used once.</td></tr>
+<tr><td>H5</td><td class="l">A teacher's units stay within their maximum</td><td class="l">Part-time ≤ 12, full-time ≤ 24</td></tr>
+</table>
+<p class="small">"Same time" is checked on day-time segments: each day is cut at every start and end time, and two classes clash if they share a segment.</p>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 6</span> Solver runs 1–3: the utopia values</h2>
+<div class="say">Say: "Before the real solve, we ask the solver three questions, each one alone, still obeying H1–H5."</div>
+<table>
+<tr><th>Run</th><th class="l">Question to the solver</th><th>Answer</th><th class="l">How to see it on the board</th></tr>
+<tr><td>1</td><td class="l">What is the highest subject total R1?</td><td><b>U1 = 7</b></td><td class="l">Add the "Row best" column of P: 1 + 0 + 0 + 0.5 + 0.5 + 1 + 1 + 1 + 1 + 1 = 7</td></tr>
+<tr><td>2</td><td class="l">What is the highest time total R2?</td><td><b>U2 = 9</b></td><td class="l">Every slot is used once (H4), so add the "Column best" row of T: 8 × 1 + 2 × 0.5 = 9</td></tr>
+<tr><td>3</td><td class="l">What is the highest room total R3?</td><td><b>U3 = 5</b></td><td class="l">10 classes × 0.5 = 5</td></tr>
+</table>
+<div class="note">Here we can read U1, U2, U3 straight off the matrices because H3 and H5 never get in the way (all classes are at different times, and no one would exceed their units). In bigger data the rules usually block some of the "row best" choices, which is why a solver run is needed. In this run CP-SAT returned exactly these values and proved them optimal.</div>
+
+<h3>How to trace each utopia value: ceiling → build → check</h3>
+<ol>
+  <li><b>Ceiling:</b> no class can score more than its own best, so add up the bests. R can never go above this.</li>
+  <li><b>Build:</b> write one real timetable that gets every best.</li>
+  <li><b>Check H1–H5:</b> if the timetable breaks no rule, it reaches the ceiling, so the ceiling is the maximum.</li>
+</ol>
+
+<h3>Why the row best? (Run 1)</h3>
+<p>H1 says each class gets exactly one teacher, so each class row of P gives exactly <b>one</b> number to R1: the cell of the teacher it gets.</p>
+<table>
+<tr><th class="l">CMP row</th><th>Alolor</th><th>Abello</th><th>Aliazon</th><th>Bandalan</th><th>Bayocot</th><th>Cuizon</th><th>Formentera</th><th>Gadiane</th></tr>
+<tr><td class="l">P</td><td>0.5</td><td class="zero">0</td><td>0.5</td><td>0.5</td><td class="best">1</td><td>0.5</td><td class="zero">0</td><td class="best">1</td></tr>
+</table>
+<p>Give CMP to Alolor → CMP adds 0.5. To Abello → 0. To Bayocot or Gadiane → <b>1</b>. Whatever you pick, CMP adds <b>at most 1</b>, its row best. The same holds for every class, so:</p>
+<p class="formula">R1 ≤ 1 + 0 + 0 + 0.5 + 0.5 + 1 + 1 + 1 + 1 + 1 = 7</p>
+
+<h3>Run 1 trace: U1 (subject)</h3>
+<p><b>Ceiling:</b> sum of the "Row best" column of P = <b>7</b>.</p>
+<p><b>Build:</b> give each class a teacher from its highlighted cell.</p>
+<table>
+<tr><th class="l">Class</th><th>Teacher</th><th>P</th><th>Units</th></tr>
+<tr><td class="l">CMP</td><td>Bayocot</td><td>1</td><td>3</td></tr>
+<tr><td class="l">DRAW</td><td>Bandalan</td><td class="zero">0 (row all 0, anyone)</td><td>3</td></tr>
+<tr><td class="l">EP 1</td><td>Bandalan</td><td class="zero">0 (row all 0, anyone)</td><td>3</td></tr>
+<tr><td class="l">GE MMW</td><td>Bandalan</td><td>0.5</td><td>3</td></tr>
+<tr><td class="l">GUIDANCE 1</td><td>Alolor</td><td>0.5</td><td>0</td></tr>
+<tr><td class="l">I-COMP</td><td>Abello</td><td>1</td><td>3</td></tr>
+<tr><td class="l">NSTP 1</td><td>Alolor</td><td>1</td><td>3</td></tr>
+<tr><td class="l">PATHFIT 1</td><td>Gadiane</td><td>1</td><td>2</td></tr>
+<tr><td class="l">PROG 1</td><td>Aliazon</td><td>1</td><td>3</td></tr>
+<tr><td class="l">REED 1</td><td>Cuizon</td><td>1</td><td>3</td></tr>
+<tr><th class="l" colspan="2">R1</th><th>7</th><th></th></tr>
+</table>
+<p><b>Check:</b></p>
+<ul>
+  <li><b>H5:</b> Bandalan 3 + 3 + 3 = 9 ≤ 24; Alolor 3 + 0 = 3 ≤ 12; everyone else ≤ 3 ✓</li>
+  <li><b>H3, H4:</b> put each class in its own timeslot (10 classes, 10 slots), so no teacher or block clashes ✓</li>
+  <li><b>H1, H2:</b> every class has one teacher, one slot and one room of its type; one class per slot, so rooms never clash ✓</li>
+</ul>
+<p>Ceiling 7, reached by a valid timetable → <b>U1 = 7</b>.</p>
+
+<h3>Run 2 trace: U2 (time)</h3>
+<p><b>Ceiling:</b> by H4, each of the 10 slots holds exactly one class, so time points come one per slot. Each slot column of T gives at most its best. Sum of the "Column best" row = 1 + 1 + 1 + 1 + 1 + 0.5 + 1 + 1 + 1 + 0.5 = <b>9</b>.</p>
+<p><b>Build:</b> for each slot, take a teacher from its best cell. Any class can go in any slot (all are 180 minutes).</p>
+<table>
+<tr><th>Slot</th><th>Teacher</th><th>T</th></tr>
+<tr><td>M1</td><td>Alolor</td><td>1</td></tr>
+<tr><td>M2</td><td>Abello</td><td>1</td></tr>
+<tr><td>M3</td><td>Bayocot</td><td>1</td></tr>
+<tr><td>M4</td><td>Cuizon</td><td>1</td></tr>
+<tr><td>M5</td><td>Gadiane</td><td>1</td></tr>
+<tr><td>M6</td><td>Bandalan</td><td>0.5 (nobody does better)</td></tr>
+<tr><td>T1</td><td>Formentera</td><td>1</td></tr>
+<tr><td>T2</td><td>Bandalan</td><td>1</td></tr>
+<tr><td>T3</td><td>Bayocot</td><td>1</td></tr>
+<tr><td>T4</td><td>Gadiane</td><td>0.5 (nobody does better)</td></tr>
+<tr><th colspan="2">R2</th><th>9</th></tr>
+</table>
+<p><b>Check:</b> nobody has more than 2 classes (at most 6 units) → H5 ✓; every slot is a different time → H3 ✓.</p>
+<p>Ceiling 9, reached → <b>U2 = 9</b>.</p>
+
+<h3>Run 3 trace: U3 (room)</h3>
+<p><b>Ceiling:</b> every allowed room scores 0.5, so 10 × 0.5 = <b>5</b>. <b>Build:</b> any valid timetable reaches it. → <b>U3 = 5</b>.</p>
+
+<div class="say">Say: "On the board we prove it with ceiling, build, check. The solver does the same job automatically: it searches for the best timetable and proves nothing beats it. That is why it printed OPTIMAL with 7, 9 and 5. In bigger data the check can fail (two classes at the same time both want the same teacher, or a teacher runs out of units). Then the ceiling cannot be reached, the real U is lower, and only the solver can find it."</div>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 7</span> Solver run 4: the real timetable X</h2>
+<p>The solver now maximizes Total = 3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5, with U1, U2, U3 fixed.</p>
+<p class="small">For the board we use the timetable run5 actually produced. (Run5 used the old bound, so the utopia version may pick a slightly different timetable; the steps are the same.)</p>
+<table>
+<tr><th class="l">Class</th><th>Timeslot</th><th>Room</th><th>Teacher</th><th>P</th><th>T</th><th>Rm</th></tr>
+<tr><td class="l">GUIDANCE 1</td><td>M1</td><td>IC1009</td><td>Alolor</td><td>0.5</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">PROG 1</td><td>M2</td><td>IC1002</td><td>Aliazon</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">I-COMP</td><td>M3</td><td>IC1601</td><td>Bayocot</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">DRAW</td><td>M4</td><td>IC1005</td><td>Bandalan</td><td class="zero">0</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">PATHFIT 1</td><td>M5</td><td>IC1009</td><td>Gadiane</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">REED 1</td><td>M6</td><td>IC1603</td><td>Bandalan</td><td>0.5</td><td>0.5</td><td>0.5</td></tr>
+<tr><td class="l">EP 1</td><td>T1</td><td>IC1009</td><td>Abello</td><td class="zero">0</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">CMP</td><td>T2</td><td>IC1009</td><td>Gadiane</td><td>1</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">GE MMW</td><td>T3</td><td>IC1009</td><td>Bandalan</td><td>0.5</td><td>1</td><td>0.5</td></tr>
+<tr><td class="l">NSTP 1</td><td>T4</td><td>IC1601</td><td>Alolor</td><td>1</td><td>0.5</td><td>0.5</td></tr>
+<tr><th class="l" colspan="4">Raw totals (all sen = 1)</th><th>R1 = 6.5</th><th>R2 = 9</th><th>R3 = 5</th></tr>
+</table>
+<p class="small">Read P from Board 3 (row = class, column = teacher), T from Board 3 (row = teacher, column = timeslot), Rm = 0.5.</p>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 8</span> Score the timetable</h2>
+
+<h3>S1, S2, S3: grade each raw total out of its utopia value</h3>
+<p class="formula">S1 = R1 ÷ U1 = 6.5 ÷ 7 = 0.929</p><br>
+<p class="formula">S2 = R2 ÷ U2 = 9 ÷ 9 = 1</p><br>
+<p class="formula">S3 = R3 ÷ U3 = 5 ÷ 5 = 1</p>
+
+<h3>S4: balanced loads</h3>
+<p>Target units = total units × (teacher's max ÷ everyone's max) = 26 × (max ÷ 144). Part-time target = 26 × 12 ÷ 144 = 2.17; full-time target = 26 × 24 ÷ 144 = 4.33.</p>
+<table>
+<tr><th class="l">Teacher</th><th>Assigned</th><th>Target</th><th>Distance</th><th>Distance ÷ max</th></tr>
+<tr><td class="l">Alolor</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
+<tr><td class="l">Abello</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
+<tr><td class="l">Aliazon</td><td>3</td><td>2.17</td><td>0.83</td><td>0.069</td></tr>
+<tr><td class="l">Bandalan</td><td>9</td><td>4.33</td><td>4.67</td><td>0.194</td></tr>
+<tr><td class="l">Bayocot</td><td>3</td><td>4.33</td><td>1.33</td><td>0.056</td></tr>
+<tr><td class="l">Cuizon</td><td>0</td><td>4.33</td><td>4.33</td><td>0.181</td></tr>
+<tr><td class="l">Formentera</td><td>0</td><td>2.17</td><td>2.17</td><td>0.181</td></tr>
+<tr><td class="l">Gadiane</td><td>5</td><td>4.33</td><td>0.67</td><td>0.028</td></tr>
+<tr><th class="l" colspan="4">Average of the last column</th><th>0.106</th></tr>
+</table>
+<p class="formula">S4 = 1 − 0.106 = 0.894</p>
+
+<h3>S5: full-time teachers loaded</h3>
+<table>
+<tr><th class="l">Full-time teacher</th><th>Missing units (24 − assigned)</th><th>Missing ÷ 24</th></tr>
+<tr><td class="l">Bandalan</td><td>15</td><td>0.625</td></tr>
+<tr><td class="l">Bayocot</td><td>21</td><td>0.875</td></tr>
+<tr><td class="l">Cuizon</td><td>24</td><td>1</td></tr>
+<tr><td class="l">Gadiane</td><td>19</td><td>0.792</td></tr>
+<tr><th class="l" colspan="2">Average</th><th>0.823</th></tr>
+</table>
+<p class="formula">S5 = 1 − 0.823 = 0.177</p>
+<p class="small">S5 is low because there are only 26 units of classes for 96 full-time units of capacity. No timetable can fill everyone.</p>
+
+<h3>Total</h3>
+<table>
+<tr><th class="l">Category</th><th>Weight</th><th>Score</th><th>Weight × Score</th></tr>
+<tr><td class="l">S1 Subject preference</td><td>3</td><td>0.929</td><td>2.786</td></tr>
+<tr><td class="l">S2 Time preference</td><td>2</td><td>1</td><td>2</td></tr>
+<tr><td class="l">S3 Room preference</td><td>1</td><td>1</td><td>1</td></tr>
+<tr><td class="l">S4 Balanced loads</td><td>1</td><td>0.894</td><td>0.894</td></tr>
+<tr><td class="l">S5 Full-time loaded</td><td>2</td><td>0.177</td><td>0.354</td></tr>
+<tr><th class="l" colspan="3">Total (max possible 9)</th><th>7.034</th></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 9</span> Old bound vs utopia (same timetable)</h2>
+<p>Old bound = number of classes × highest seniority = 10 × 1 = <b>10</b>, used for all three categories.</p>
+<table>
+<tr><th class="l">Category</th><th>Raw</th><th>Old: ÷ 10</th><th>Utopia: ÷ U</th><th>Best possible, old</th><th>Best possible, utopia</th></tr>
+<tr><td class="l">S1 Subject</td><td>6.5</td><td>0.65</td><td>6.5 ÷ 7 = 0.929</td><td class="zero">7 ÷ 10 = 0.7</td><td>1</td></tr>
+<tr><td class="l">S2 Time</td><td>9</td><td>0.9</td><td>9 ÷ 9 = 1</td><td class="zero">9 ÷ 10 = 0.9</td><td>1</td></tr>
+<tr><td class="l">S3 Room</td><td>5</td><td>0.5</td><td>5 ÷ 5 = 1</td><td class="zero">5 ÷ 10 = 0.5</td><td>1</td></tr>
+<tr><th class="l">Total</th><th></th><th>5.498</th><th>7.034</th><th></th><th></th></tr>
+</table>
+<div class="say">Say: "With the old bound, subject can never pass 0.7 and room can never pass 0.5, even with the best timetable possible, because two classes have no willing teacher and no room preferences exist. So the weight 3 on subject really acted like 2.1, and room's weight 1 acted like 0.5. Utopia divides by what is actually reachable, so every category can reach 1 and every weight means what it says."</div>
+<p class="small">The old run used 0.65 for subject. That is not because the solver did badly: 6.5 out of a reachable 7 is 0.929.</p>
+
+<!-- ============================================================ -->
+<h2><span class="board">Board 10</span> Check</h2>
+<ul>
+  <li><b>H1:</b> 10 classes, 10 rows in X, each with one slot, room and teacher ✓</li>
+  <li><b>H2:</b> no room appears twice in the same slot (every slot is used once) ✓</li>
+  <li><b>H3:</b> Bandalan has M4, M6, T3; Gadiane has M5, T2; Alolor has M1, T4: no repeats ✓</li>
+  <li><b>H4:</b> M1–M6 and T1–T4 each used exactly once by BSGD 1-1 ✓</li>
+  <li><b>H5:</b> Bandalan 9 ≤ 24, Gadiane 5 ≤ 24, everyone else ≤ 3 ✓</li>
+</ul>
+
+</body>
+</html>

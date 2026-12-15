@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thesis changes</title>
+<style>
+  body { margin: 24px; background: #f4f4f4; font-family: system-ui, sans-serif; color: #222; }
+  h2 { font-size: 15px; margin: 28px 0 8px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 14px; }
+  button { font-size: 14px; padding: 6px 14px; cursor: pointer; }
+  .status { color: #2a7a2a; }
+  .where { font-size: 13px; color: #555; margin-bottom: 8px; }
+  .page { background: #fff; padding: 40px 72px; max-width: 6.5in; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+</style>
+</head>
+<body>
+
+<section class="change">
+  <h2>Preference scores: Research Methodology, page 19 (insert only, nothing to delete)</h2>
+  <div class="where">Ctrl+F: <b>offering × room for room preferences.</b> Click right after that period (before "Each offering's domain is…"), then paste. The three sentences join the same paragraph.</div>
+  <div class="bar"><button class="copy">Copy 3 sentences</button><span class="status"></span></div>
+  <div class="page"><div class="text"><span style="font-family: 'Times New Roman', Times, serif; font-size: 12pt;"> A subject answer scores 1 for Must Teach, 0.5 for Can Teach, and 0 for Cannot Teach or no answer. A timeslot scores 1 for a faculty member when every meeting falls inside one of their preferred times, 0 when any meeting overlaps their unavailable time, and 0.5 otherwise. A room scores 1 when it is a preferred room for the subject and 0.5 for any other allowed room.</span></div></div>
+</section>
+
+<script>
+  function selectNode(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  document.querySelectorAll('.change').forEach(section => {
+    const text = section.querySelector('.text');
+    const status = section.querySelector('.status');
+    section.querySelector('.copy').addEventListener('click', async () => {
+      document.querySelectorAll('.status').forEach(s => s.textContent = '');
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([text.innerHTML], { type: 'text/html' }),
+          'text/plain': new Blob([text.innerText], { type: 'text/plain' })
+        })]);
+        status.textContent = 'Copied. Paste with Ctrl+V.';
+      } catch (e) {
+        selectNode(text);
+        status.textContent = document.execCommand('copy')
+          ? 'Copied. Paste with Ctrl+V.'
+          : 'Text is selected: press Ctrl+C, then paste with Ctrl+V.';
+      }
+    });
+  });
+</script>
+</body>
+</html>
