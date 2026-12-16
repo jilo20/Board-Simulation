@@ -91,7 +91,7 @@
 
 <main>
 <h1>TIMBLE CP-SAT: Board Simulation Roadmap</h1>
-<p class="small">Data: the latest CP-SAT run (run11, forecast 5, input version forecast5_v1_12-15-26, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number comes from that run's inputs.json, matrices.json and result.json. U1, U2, U3 were computed with CP-SAT (1 worker, seed 0).</p>
+<p class="small">Data: the latest CP-SAT run (run12, forecast 5, input version forecast5_v2_12-16-26, 2026–2027 1st semester, BSGD Year 1 Section 1). Every number comes from that run's inputs.json, matrices.json and result.json. Run12 has the same inputs as run11; only the weights changed: <b>S1 50, S2 50, S3 0, S4 0, S5 0</b> (room preference, balanced loads and full-time load removed). U1, U2, U3 were computed with CP-SAT (1 worker, seed 0).</p>
 <p class="small">New to the steps? Open the <a href="reviewer.html">Step reviewer</a> tab: what every step and function does, with a tiny example.</p>
 <p class="small"><b>Hover</b> any number to see where it comes from. Hovering a timetable row lights up the cells it uses in the other boards. On Board 7 you can <b>change a teacher</b> and every score updates.</p>
 
@@ -108,7 +108,7 @@
 <tr><td>S1, S2, S3</td><td class="l">0–1 scores: S1 = R1 ÷ U1, S2 = R2 ÷ U2, S3 = R3 ÷ U3</td></tr>
 <tr><td>S4</td><td class="l">balanced loads score (0–1)</td></tr>
 <tr><td>S5</td><td class="l">full-time loaded score (0–1)</td></tr>
-<tr><td>Total</td><td class="l">3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5 (the solver makes this as big as possible)</td></tr>
+<tr><td>Total</td><td class="l">50 × S1 + 50 × S2 + 0 × S3 + 0 × S4 + 0 × S5 = 50 × S1 + 50 × S2 (out of 100; the solver makes this as big as possible)</td></tr>
 </table>
 
 <h3>The roadmap at a glance</h3>
@@ -190,7 +190,7 @@
 <tr><td>2</td><td class="l">What is the highest time total R2?</td><td><b>U2 = 8.5</b></td><td class="l">Not the ceiling 10: H4 blocks it (trace below)</td></tr>
 <tr><td>3</td><td class="l">What is the highest room total R3?</td><td><b>U3 = 5</b></td><td class="l">10 classes × 0.5 = 5</td></tr>
 </table>
-<div class="note">U1 and U3 equal their ceilings. <b>U2 does not</b>: every class's best time is 1 (ceiling 10), but H4 stops them all getting it, so the real best is 8.5. This is exactly why a solver run is needed. In run11, CP-SAT proved U1 = 7 (0.5 s) and U2 = 8.5 (24.9 s) OPTIMAL. Run 3 stopped at its 30 s limit (status FEASIBLE), but 5 is already the ceiling (every allowed room scores 0.5), so U3 = 5.</div>
+<div class="note">U1 and U3 equal their ceilings. <b>U2 does not</b>: every class's best time is 1 (ceiling 10), but H4 stops them all getting it, so the real best is 8.5. This is exactly why a solver run is needed. In run12, CP-SAT proved U1 = 7 (0.5 s) and U2 = 8.5 (18.1 s) OPTIMAL. Run 3 stopped at its 30 s limit (status FEASIBLE), but 5 is already the ceiling (every allowed room scores 0.5), so U3 = 5.</div>
 
 <h3>How to trace each utopia value: ceiling → build → check</h3>
 <ol>
@@ -232,20 +232,21 @@
 
 <!-- ============================================================ -->
 <h2 id="b7"><span class="tag">Board 7</span>Solver run 4: the real timetable X</h2>
-<p>The solver now maximizes Total = 3 × S1 + 2 × S2 + 1 × S3 + 1 × S4 + 2 × S5, with U1, U2, U3 fixed.</p>
-<p class="small">This is the timetable run11 actually produced, graded with the utopia values (total 6.605).</p>
+<p>The solver now maximizes Total = 50 × S1 + 50 × S2, with U1, U2 fixed. S3, S4 and S5 have weight 0, so they are still computed (Board 8) but add nothing.</p>
+<p class="small">This is the timetable run12 actually produced, graded with the utopia values (total 100, the best possible).</p>
 <div class="bar">
-  <button class="primary" id="btn-swap">Try: give GE MMW to Bandalan</button>
-  <button id="btn-reset">Reset to run11</button>
+  <button class="primary" id="btn-swap">Try: give I-COMP to Bayocot</button>
+  <button id="btn-reset">Reset to run12</button>
   <span class="flag" id="flag"></span>
 </div>
 <div class="scroll" id="tbl-X"></div>
-<div class="note" id="feasible-note">Run11's status was <b>FEASIBLE</b>, not OPTIMAL: the solver found 7 improving timetables in 210 s, but the time limit ended before it proved this one was the best. GE MMW went to Gadiane (no answer, 0) although Bandalan (Can Teach, 0.5) is free at T4 and has no classes. Press the button above: R1 goes from 6 to 6.5, Gadiane drops from 11 to 8 units and Bandalan gets 3, so S4 also improves. The Total goes from 6.605 to 6.850.<br>Also notice <b>PROG 1 → Alolor at X3 with T = 0</b>: Alolor marked that time Unavailable. Time is a soft score, so it is allowed, it just earns 0.</div>
+<div class="note" id="feasible-note">Run12's status is <b>OPTIMAL</b>: the solver found 14 improving timetables and proved in 9.6 s that none is better. R1 = 7 = U1 and R2 = 8.5 = U2, so S1 = S2 = 1 and the Total is 50 + 50 = <b>100</b>.<br>Two classes still get P = 0: <b>DRAW → Abello</b> and <b>EP 1 → Aliazon</b>. Nobody marked those subjects (their P rows are all 0), so no teacher could do better. That is why U1 is 7, not 10.<br><b>What removing S4 and S5 means:</b> Abello carries 9 units while Bayocot gets 0. Press the button above: I-COMP goes to Bayocot (also Must Teach, same time score 0.5). R1, R2 and the Total stay at <b>100</b>, but loads get fairer (S4 0.839 → 0.885, S5 0.115 → 0.146). With S4 and S5 at weight 0, the solver sees both timetables as equally good and may return either one.</div>
 
 <!-- ============================================================ -->
 <h2 id="b8"><span class="tag">Board 8</span>Score the timetable</h2>
 
 <h3>S1, S2, S3: grade each raw total out of its utopia value</h3>
+<div class="note">In run12 only <b>S1 and S2 count</b> (weight 50 each). S3, S4 and S5 have weight 0: they are still computed and shown below for reference, but they add 0 to the Total.</div>
 <div id="s123"></div>
 
 <h3>Why S4 and S5 are not part of R1, R2, R3</h3>
@@ -273,7 +274,7 @@
 <p><b>Why a target?</b> Fair does not mean equal. A full-time teacher (max 24) should carry twice what a part-time teacher (max 12) carries, so each share is in proportion to the teacher's max.</p>
 <p class="formula">target = total units × (max ÷ everyone's max)</p>
 <p>Part-time: 27 × (12 ÷ 144) = <b>2.25</b>. Full-time: 27 × (24 ÷ 144) = <b>4.5</b>. Check: 4 × 2.25 + 4 × 4.5 = 9 + 18 = 27 ✓ (all units shared out).</p>
-<p><b>Why distance?</b> It measures unfairness. Too much (Gadiane, 11 vs 4.5) and too little (Abello, 0 vs 2.25) both count as off.</p>
+<p><b>Why distance?</b> It measures unfairness. Too much (Abello, 9 vs 2.25) and too little (Bayocot, 0 vs 4.5) both count as off.</p>
 <p><b>Why ÷ max?</b> Being 2 units off matters more to a part-timer (out of 12) than to a full-timer (out of 24). Dividing by max puts every teacher on the same 0–1 scale.</p>
 <p class="formula">S4 = 1 − average of (distance ÷ max)</p>
 <div id="tbl-S4"></div>
@@ -292,7 +293,7 @@
 <h2 id="b9"><span class="tag">Board 9</span>Old bound vs utopia (same timetable)</h2>
 <p>Old bound = number of classes × highest seniority = 10 × 1 = <b>10</b>, used for all three categories.</p>
 <div class="scroll" id="tbl-compare"></div>
-<div class="say">Say: "With the old bound, subject can never pass 0.7 and room can never pass 0.5, even with the best timetable possible, because two classes have no willing teacher and no room preferences exist. So the weight 3 on subject really acted like 2.1, and room's weight 1 acted like 0.5. Utopia divides by what is actually reachable, so every category can reach 1 and every weight means what it says."</div>
+<div class="say">Say: "With the old bound, subject can never pass 0.7 and room can never pass 0.5, even with the best timetable possible, because two classes have no willing teacher and no room preferences exist. So subject's weight 50 really acted like 35, and time's weight 50 like 42.5. Utopia divides by what is actually reachable, so every category can reach 1 and every weight means what it says."</div>
 
 <!-- ============================================================ -->
 <h2 id="b10"><span class="tag">Board 10</span>Check</h2>
@@ -302,7 +303,7 @@
 <div id="tip"></div>
 
 <script>
-/* ---------- data: run11 (exports/runs/run11_forecast5_12-15-26) ---------- */
+/* ---------- data: run12 (exports/runs/run12_forecast5_12-16-26); inputs are the same as run11 ---------- */
 const TEACHERS = [
   { n: 'Alolor',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF & TTh 7:30–9:00. Unavailable MWF 9:00–12:30, TTh 9:00–12:00.' },
   { n: 'Abello',     type: 'Part-time', max: 12, sen: 1, prefs: 'Preferred MWF 7:30–12:00, TTh 7:30–9:30.' },
@@ -355,21 +356,21 @@ const T = {
   'Formentera': [1, 1, 0, 0, 0, .5, .5, 1, 0, 0, .5, 1, 0, 0],
   'Gadiane':    [.5, .5, 1, 1, 1, .5, .5, .5, 1, 1, .5, .5, 1, .5],
 };
-// run11's timetable, in time order
+// run12's timetable, in time order
 const RUN = [
-  { c: 'EP 1',       s: 'M1', room: 'IC1009', t: 'Alolor' },
-  { c: 'GUIDANCE 1', s: 'M2', room: 'IC1603', t: 'Aliazon' },
-  { c: 'I-COMP',     s: 'M3', room: 'IC1602', t: 'Gadiane' },
-  { c: 'REED 1',     s: 'M4', room: 'IC1009', t: 'Cuizon' },
-  { c: 'PROG 1',     s: 'X3', room: 'IC1001', t: 'Alolor' },
-  { c: 'CMP',        s: 'M7', room: 'IC1603', t: 'Bayocot' },
-  { c: 'NSTP 1',     s: 'T1', room: 'IC1601', t: 'Alolor' },
-  { c: 'PATHFIT 1',  s: 'T2', room: 'IC1009', t: 'Gadiane' },
-  { c: 'DRAW',       s: 'T3', room: 'IC1001', t: 'Gadiane' },
-  { c: 'GE MMW',     s: 'T4', room: 'IC1009', t: 'Gadiane' },
+  { c: 'PROG 1',     s: 'X1', room: 'IC1001', t: 'Abello' },
+  { c: 'CMP',        s: 'M3', room: 'IC1603', t: 'Gadiane' },
+  { c: 'DRAW',       s: 'M4', room: 'IC1001', t: 'Abello' },
+  { c: 'REED 1',     s: 'M5', room: 'IC1603', t: 'Cuizon' },
+  { c: 'EP 1',       s: 'M6', room: 'IC1601', t: 'Aliazon' },
+  { c: 'I-COMP',     s: 'M7', room: 'IC1602', t: 'Abello' },
+  { c: 'GUIDANCE 1', s: 'T1', room: 'IC1009', t: 'Alolor' },
+  { c: 'GE MMW',     s: 'T2', room: 'IC1009', t: 'Bandalan' },
+  { c: 'PATHFIT 1',  s: 'T3', room: 'IC1009', t: 'Gadiane' },
+  { c: 'NSTP 1',     s: 'T4', room: 'IC1601', t: 'Alolor' },
 ];
 const U = { 1: 7, 2: 8.5, 3: 5 }, OLD_BOUND = 10, RM = .5;
-const W = { 1: 3, 2: 2, 3: 1, 4: 1, 5: 2 };
+const W = { 1: 50, 2: 50, 3: 0, 4: 0, 5: 0 };   // run12: S3–S5 removed (weight 0)
 const TOTAL_UNITS = 27, ALL_MAX = 144;
 const RUN1 = [['CMP', 'Bayocot'], ['DRAW', 'Bandalan'], ['EP 1', 'Bandalan'], ['GE MMW', 'Bandalan'], ['GUIDANCE 1', 'Alolor'],
   ['I-COMP', 'Abello'], ['NSTP 1', 'Alolor'], ['PATHFIT 1', 'Gadiane'], ['PROG 1', 'Aliazon'], ['REED 1', 'Cuizon']];
@@ -539,8 +540,8 @@ function renderLive() {
   // Total
   const names = { 1: 'S1 Subject preference', 2: 'S2 Time preference', 3: 'S3 Room preference', 4: 'S4 Balanced loads', 5: 'S5 Full-time loaded' };
   h = '<table><tr><th class="l">Category</th><th>Weight</th><th>Score</th><th>Weight × Score</th></tr>';
-  [1, 2, 3, 4, 5].forEach(k => h += `<tr>${td(names[k], { c: 'l' })}${td(W[k], { tip: 'Category weight set in the notebook settings.' })}${td(fmt(r.S[k]), { tip: `S${k} from above.` })}${td(fmt(W[k] * r.S[k]), { tip: `${W[k]} × ${fmt(r.S[k])}` })}</tr>`);
-  h += `<tr><th class="l" colspan="3">Total (max possible 9)</th><th data-tip="Sum of the last column. The solver makes this as big as possible.">${fmt(r.total)}</th></tr></table>`;
+  [1, 2, 3, 4, 5].forEach(k => h += `<tr>${td(names[k], { c: 'l' })}${td(W[k], { tip: 'Weight set on the Generate page (Weights). Run12 uses 50, 50, 0, 0, 0.' })}${td(fmt(r.S[k]), { tip: `S${k} from above.` })}${td(fmt(W[k] * r.S[k]), { tip: `${W[k]} × ${fmt(r.S[k])}` })}</tr>`);
+  h += `<tr><th class="l" colspan="3">Total (max possible ${[1, 2, 3, 4, 5].reduce((a, k) => a + W[k], 0)})</th><th data-tip="Sum of the last column. The solver makes this as big as possible.">${fmt(r.total)}</th></tr></table>`;
   $('#tbl-total').innerHTML = h;
 
   // Board 9
@@ -557,14 +558,14 @@ function renderLive() {
     `<li><b>H1:</b> 10 classes, 10 rows in X, each with one slot, room and teacher <span class="ok">✓</span></li>`,
     `<li><b>H2:</b> no room appears twice in the same slot (every slot is used once) <span class="ok">✓</span></li>`,
     `<li><b>H3:</b> ${busy || 'no teacher has two classes'}: no slot repeats for a teacher <span class="ok">✓</span></li>`,
-    `<li><b>H4:</b> BSGD 1-1 uses M1–M4, M7, X3 (the M5–M6 hours) and T1–T4: no two share a time <span class="ok">✓</span></li>`,
+    `<li><b>H4:</b> BSGD 1-1 uses X1 (the M1–M2 hours), M3–M7 and T1–T4: no two share a time <span class="ok">✓</span></li>`,
     over.length
       ? `<li><b>H5:</b> ${over.map(l => `${l.n} ${fmt(l.assigned, 2)} &gt; ${l.max}`).join(', ')} <span class="no">✗ broken: the solver would never pick this</span></li>`
       : `<li><b>H5:</b> ${r.loads.filter(l => l.assigned > 3).map(l => `${l.n} ${fmt(l.assigned, 2)} ≤ ${l.max}`).join(', ')}, everyone else ≤ 3 <span class="ok">✓</span></li>`,
   ].join('');
 }
 
-$('#btn-swap').addEventListener('click', () => { X.find(x => x.c === 'GE MMW').t = 'Bandalan'; renderLive(); });
+$('#btn-swap').addEventListener('click', () => { X.find(x => x.c === 'I-COMP').t = 'Bayocot'; renderLive(); });
 $('#btn-reset').addEventListener('click', () => { X = RUN.map(r => ({ ...r })); renderLive(); });
 
 /* ---------- hover: tooltip + cross-highlight ---------- */
